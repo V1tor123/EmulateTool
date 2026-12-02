@@ -1,5 +1,5 @@
-version=1.3.7.1
-notes=Primeira versao do Emulate Tool: tema Navaran
-note=Primeira versao do Emulate Tool: tema Navaran
-exe_sha256=9950113669f792b1e70384158cd86fdb03c9669939df75905c7b2df4aaf9e0fd
+version=1.3.7.2
+notes=Overlay de mana aceita imagem com moldura de qualquer cor; link de update da pagina do repo funciona
+note=Overlay de mana aceita imagem com moldura de qualquer cor; link de update da pagina do repo funciona
+exe_sha256=bb6602d2eec003fb45c9ddd3aaab5727ae98834423904899c5de63e839314eca
 exe_url=https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe
