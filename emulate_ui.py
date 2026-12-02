@@ -35,7 +35,7 @@ class Banner:
         self.faces = {m: ui_img(emulate_theme.head_image(74, m)) for m in ("open", "blink", "sleep")}
         self.mood, self.blink_until = "open", 0.0
         self.next_blink = 0.0
-        self.meme, self.meme_until, self.next_meme, self.now = "", 0.0, 0.0, 0.0
+        self.meme, self.meme_until, self.now = "", 0.0, 0.0
         cv.tag_bind(head_item, "<Button-1>", lambda e: self.say_now(), add="+")      # click the Navaran: he says something
         line, fill = colors
         # the speech bubble next to the face (cut corners, a little tail pointing at the face)
@@ -61,14 +61,18 @@ class Banner:
         except Exception:
             return ""
 
+    def show(self, line, now):
+        """The Navaran says this line in the banner's bubble for a few seconds (a real message still wins)."""
+        self.meme, self.meme_until = str(line), now + MEME_SHOW
+
     def say_now(self, now=None):
-        import time as _t
-        now = _t.time() if now is None else now
-        if not lines_on(getattr(self, "app", None)):                       # the lines are switched off (Settings)
+        """A click on the face: the app picks a line (Settings > personality) and shows it everywhere."""
+        if not lines_on(getattr(self, "app", None)):
             self.meme, self.meme_until = "", 0.0
             return
-        self.meme, self.meme_until = pick_line(self.profile()), now + MEME_SHOW
-        self.next_meme = now + random.uniform(*MEME_EVERY)
+        fn = getattr(getattr(self, "app", None), "navaran_testar", None)
+        if fn:
+            fn()
 
     @staticmethod
     def awake(app):
@@ -83,10 +87,6 @@ class Banner:
 
     def tick(self, now):
         self.now = now
-        if not self.next_meme:
-            self.next_meme = now + random.uniform(*MEME_EVERY)
-        if now >= self.next_meme:
-            self.say_now(now)
         awake = self.awake(self.app)
         if not self.next_blink:
             self.next_blink = now + random.uniform(2.0, 5.0)
@@ -199,39 +199,8 @@ class UpdateWindow:
 
 
 
-# ---------- what the Navaran says (the user's lines) ----------
-MEME_LINES = {
-    "encontra": ["Calma, eu só vim copiar sua build. Sua dignidade fica por sua conta.",
-                 "Bonita classe. Seria uma pena se alguém... aprendesse ela.",
-                 "Você parece experiente. Vou usar você como material de estudo.",
-                 "Não é skill issue, é falta de compatibilidade com meu Navaran.",
-                 "Eu não tenho main. Eu tenho problemas de identidade."],
-    "gank": ["GG! Pode mandar o próximo currículo.",
-             "Isso foi um gank ou um pedido de ajuda?",
-             "Volta quando terminar o tutorial.",
-             "Eu nem precisei usar o cérebro nessa luta.",
-             "Mais um dia trabalhando como problema público de Gaia."],
-    "morre": ["LAG. Claramente. Não aceito outras explicações.",
-              "Meu personagem não morreu, ele está em manutenção.",
-              "Foi tudo parte do plano. Um plano muito ruim.",
-              "O servidor simplesmente não suporta meu potencial.",
-              "Eu estava testando o dano que você causava. Parabéns."],
-    "faceless": ["Olha, um homem sem rosto e com mais personalidade que eu.",
-                 "Faceless detectado. Chance de sobreviver: inexistente.",
-                 "Esse aí não tem rosto porque perdeu a vergonha faz tempo."],
-    "freshie": ["Relaxa, pequeno. Gaia não vai te machucar. Eu vou.",
-                "Primeiro dia em Gaia? Que coincidência, último também.",
-                "Eu poderia te ensinar o jogo. Mas hoje estou ocupado sendo um problema."],
-    "aleatorio": ["Navaran não tem identidade, tem DLC de personalidade.",
-                  "Minha build é baseada em copiar os outros e decepcionar a mim mesmo.",
-                  "Eu não tenho trauma de wipe. Eu tenho assinatura mensal.",
-                  "Rogue Lineage não é um jogo, é um teste psicológico.",
-                  "Meu maior inimigo é o botão de sair.",
-                  "Meu personagem tem mais wipes que eu tenho horas de sono.",
-                  "Se eu quisesse paz, não teria escolhido Gaia."],
-}
-MEME_EVERY = (40.0, 90.0)          # seconds between lines on their own
-MEME_SHOW = 7.0                    # how long a line stays in the bubble
+# ---------- the Navaran's speech bubbles (WHAT he says and WHEN: emulate_falas) ----------
+MEME_SHOW = 7.0                    # how long a line stays in a bubble
 
 
 def lines_on(app):
@@ -240,13 +209,6 @@ def lines_on(app):
         return bool(app.cfg["settings"].get("memes_on", True))
     except Exception:
         return True
-
-
-def pick_line(profile="", rnd=random):
-    """A line for the Navaran to say. A Faceless profile hears the Faceless lines more often."""
-    if "faceless" in str(profile).lower() and rnd.random() < 0.4:
-        return rnd.choice(MEME_LINES["faceless"])
-    return rnd.choice([l for v in MEME_LINES.values() for l in v])
 
 
 class QuietBubble:
@@ -330,20 +292,10 @@ class MascotBubble:
     def __init__(self, root, colors, font):
         self.bubble = QuietBubble(root, colors, font, wrap=220, through=False)
         self.until = 0.0
-        self.next = 0.0
 
-    def tick(self, now, shown, pos, size, profile=""):
-        if not shown:
+    def expire(self, now):
+        if self.bubble.shown and now >= self.bubble.until:
             self.hide()
-            self.next = 0.0
-            return
-        if not self.next:
-            self.next = now + random.uniform(*MEME_EVERY)
-        if getattr(self, "bubble", None) is not None and self.bubble.shown and now >= self.bubble.until:
-            self.hide()
-        if now >= self.next:
-            self.next = now + random.uniform(*MEME_EVERY)
-            self.say(pick_line(profile), pos, size, now)
 
     def say(self, text, pos, size, now):
         def place(bw, bh):
@@ -632,9 +584,6 @@ def close_splash():
 
 
 # ---------- the Navaran talks while you play: a small bubble on the game, clicks go through it ----------
-GAME_MEME_EVERY = (60.0, 150.0)
-
-
 def game_bubble_xy(rect, bw, bh, pos=None):
     """Where the bubble goes. pos = (fx, fy): its top-left corner as a fraction of the game window (Settings >
     "Posicionar balão"), kept inside the game. No pos: the right side, a bit below the middle (away from the hotbar)."""
@@ -659,25 +608,15 @@ class GameBubble:
         self.colors, self.font = colors, font
         self.face = ui_img(emulate_theme.head_image(32))
         self.bubble = QuietBubble(root, colors, font, face=self.face, wrap=240, through=True)
-        self.next, self.until, self.pos = 0.0, 0.0, None
+        self.until, self.pos = 0.0, None
 
-    def tick(self, now, on, playing, rect, profile="", pos=None):
+    def expire(self, now):
+        if self.bubble.shown and now >= self.bubble.until:
+            self.hide()
+
+    def say(self, text, rect, now, pos=None):
         self.pos = pos
-        if not (on and playing) or rect is None:
-            self.hide()
-            if not on:
-                self.next = 0.0
-            return
-        if not self.next:
-            self.next = now + random.uniform(*GAME_MEME_EVERY)
-        if getattr(self, "bubble", None) is not None and self.bubble.shown and now >= self.bubble.until:
-            self.hide()
-        if now >= self.next:
-            self.next = now + random.uniform(*GAME_MEME_EVERY)
-            self.say(pick_line(profile), rect, now)
-
-    def say(self, text, rect, now):
-        self.bubble.show(text, lambda bw, bh: game_bubble_xy(rect, bw, bh, getattr(self, "pos", None)), now)
+        self.bubble.show(text, lambda bw, bh: game_bubble_xy(rect, bw, bh, pos), now)
         self.until = self.bubble.until
 
     def hide(self):

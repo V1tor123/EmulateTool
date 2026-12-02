@@ -75,7 +75,7 @@ if not defined BUILD_JOBS set BUILD_JOBS=6
 rem EMULATE: the loading screen shown while the exe unpacks
 %PY% -c "import emulate_ui; emulate_ui.make_splash('splash.png')"
 set NUITKA_ARGS=--jobs=%BUILD_JOBS% --onefile-windows-splash-screen-image=splash.png --onefile --assume-yes-for-downloads --windows-console-mode=disable %ADMINARG% ^
-  --enable-plugin=tk-inter %TCLARG% --windows-icon-from-ico=EmulateTool.ico %FONTARG% ^
+  --enable-plugin=tk-inter %TCLARG% --windows-icon-from-ico=EmulateTool.ico %FONTARG% --include-data-files=emulate_falas.json=emulate_falas.json ^
   --include-module=PIL._tkinter_finder --include-module=mss.windows --include-module=pyaudiowpatch ^
   --lto=no --output-dir=dist --output-filename="Emulate Tool.exe"
 rem Compressed exe first (the small one for users). Compressing needs a lot of memory: if the PC runs out, it is built again without compression (bigger exe).

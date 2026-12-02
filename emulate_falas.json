@@ -1,0 +1,243 @@
+{
+  "_como_usar": "Falas do Navaran. Cada personalidade tem falas por situação. Para adicionar falas, coloque um emulate_falas.json do lado do exe com o mesmo formato: as falas dele são somadas a estas (e uma personalidade nova aparece em Settings).",
+  "situacoes": {
+    "aleatorio": "de vez em quando, sozinho",
+    "jogo_fora": "o jogo saiu da frente",
+    "hotbar": "a hotbar / barra de mana foi encontrada",
+    "config": "configuração carregada",
+    "erro": "algo deu errado",
+    "ocioso": "ninguém mexe no teclado / mouse faz um tempo",
+    "perfil": "trocou de perfil",
+    "macro": "macro salva / importada"
+  },
+  "personalidades": {
+    "navaran": {
+      "nome": "Navaran",
+      "falas": {
+        "aleatorio": [
+          "Calma, eu só vim copiar sua build. Sua dignidade fica por sua conta.",
+          "Bonita classe. Seria uma pena se alguém... aprendesse ela.",
+          "Você parece experiente. Vou usar você como material de estudo.",
+          "Não é skill issue, é falta de compatibilidade com meu Navaran.",
+          "Eu não tenho main. Eu tenho problemas de identidade.",
+          "GG! Pode mandar o próximo currículo.",
+          "Isso foi um gank ou um pedido de ajuda?",
+          "Volta quando terminar o tutorial.",
+          "Eu nem precisei usar o cérebro nessa luta.",
+          "Mais um dia trabalhando como problema público de Gaia.",
+          "LAG. Claramente. Não aceito outras explicações.",
+          "Meu personagem não morreu, ele está em manutenção.",
+          "Foi tudo parte do plano. Um plano muito ruim.",
+          "O servidor simplesmente não suporta meu potencial.",
+          "Eu estava testando o dano que você causava. Parabéns.",
+          "Relaxa, pequeno. Gaia não vai te machucar. Eu vou.",
+          "Primeiro dia em Gaia? Que coincidência, último também.",
+          "Eu poderia te ensinar o jogo. Mas hoje estou ocupado sendo um problema.",
+          "Navaran não tem identidade, tem DLC de personalidade.",
+          "Minha build é baseada em copiar os outros e decepcionar a mim mesmo.",
+          "Eu não tenho trauma de wipe. Eu tenho assinatura mensal.",
+          "Rogue Lineage não é um jogo, é um teste psicológico.",
+          "Meu maior inimigo é o botão de sair.",
+          "Meu personagem tem mais wipes que eu tenho horas de sono.",
+          "Se eu quisesse paz, não teria escolhido Gaia."
+        ],
+        "faceless": [
+          "Olha, um homem sem rosto e com mais personalidade que eu.",
+          "Faceless detectado. Chance de sobreviver: inexistente.",
+          "Esse aí não tem rosto porque perdeu a vergonha faz tempo."
+        ],
+        "jogo_fora": [
+          "Até que enfim um descanso...",
+          "Saiu do jogo? Gaia sente sua falta. Eu não.",
+          "Pode ir. Eu fico aqui vigiando a hotbar."
+        ],
+        "hotbar": [
+          "Agora sim, estamos preparados.",
+          "Hotbar achada. Agora não tem desculpa.",
+          "Achei. Agora é só não errar as teclas."
+        ],
+        "config": [
+          "Configuração carregada. Podemos continuar.",
+          "Tudo no lugar. Até a sua dignidade, por enquanto.",
+          "Configurações prontas. Gaia que se prepare."
+        ],
+        "erro": [
+          "Hmm... alguma coisa deu errado.",
+          "Isso não foi culpa minha. Provavelmente.",
+          "Deu ruim. Mas com estilo."
+        ],
+        "ocioso": [
+          "Gaia está particularmente silenciosa hoje.",
+          "Ainda está aí? Pisca duas vezes se foi ganked.",
+          "Silêncio total. Até os Faceless foram dormir."
+        ],
+        "perfil": [
+          "Perfil novo, crise de identidade nova.",
+          "Trocou de perfil? Eu também troco de rosto às vezes.",
+          "Mudou de build. Gaia nem vai perceber."
+        ],
+        "macro": [
+          "Macro pronta. Agora os dedos descansam.",
+          "Mais uma macro. Seus dedos agradecem.",
+          "Macro salva. Eu vi, mas não conto pra ninguém."
+        ]
+      }
+    },
+    "debochado": {
+      "nome": "Debochado",
+      "falas": {
+        "aleatorio": [
+          "Gaia não vai se explorar sozinha.",
+          "Você chama isso de combate?",
+          "Mais um wipe para a coleção?",
+          "Eu não julgo suas decisões. Só observo.",
+          "Que build interessante. Interessante não é elogio.",
+          "Já pensou em jogar com os olhos abertos?",
+          "Lindo esse dodge. Pena que foi pro lado errado.",
+          "Tanto mana pra fazer tão pouco.",
+          "Você não está perdido. Só está explorando sem rumo.",
+          "Ganhar não é tudo. Ainda bem, né?"
+        ],
+        "jogo_fora": [
+          "Até que enfim um descanso...",
+          "Fugiu do jogo? Compreensível.",
+          "Foi pegar água ou fugir do gank?"
+        ],
+        "hotbar": [
+          "Agora sim, estamos preparados. Em teoria.",
+          "Hotbar encontrada. Agora só falta habilidade.",
+          "Achei sua hotbar. Sua mira eu ainda procuro."
+        ],
+        "config": [
+          "Configuração carregada. Podemos continuar.",
+          "Configuração carregada. A culpa agora é toda sua.",
+          "Tudo pronto. Nenhuma desculpa sobrou."
+        ],
+        "erro": [
+          "Hmm... alguma coisa deu errado.",
+          "Erro. Que surpresa. Ninguém esperava.",
+          "Deu erro. Combina com o resto da run."
+        ],
+        "ocioso": [
+          "Gaia está particularmente silenciosa hoje.",
+          "Dormiu no teclado de novo?",
+          "AFK em Gaia. Corajoso."
+        ],
+        "perfil": [
+          "Outro perfil? Esse vai dar certo. Talvez.",
+          "Mudar de perfil não muda o jogador.",
+          "Perfil trocado. O problema continua o mesmo."
+        ],
+        "macro": [
+          "Macro salva. Habilidade não se salva, infelizmente.",
+          "Uma macro. Porque apertar botão cansa, né?",
+          "Macro pronta. Agora erra mais rápido."
+        ]
+      }
+    },
+    "caotico": {
+      "nome": "Caótico",
+      "falas": {
+        "aleatorio": [
+          "EU CONSIGO SENTIR O CHEIRO DO SANGUE!",
+          "GAIA ESTÁ ME CHAMANDO!",
+          "ISSO NÃO ESTAVA NO MEU PLANO!",
+          "O DESTINO FOI CLARAMENTE CONTRA NÓS!",
+          "QUEM PRECISA DE PLANO QUANDO TEM CORAGEM?!",
+          "GANK! GANK! ...ah, era um freshie.",
+          "O WIPE É SÓ O COMEÇO!",
+          "MAIS MANA! MAIS CAOS!",
+          "EU OUVI ALGUÉM DIZER LANNIS?!",
+          "HOJE ALGUÉM PERDE A BUILD. TOMARA QUE NÃO SEJA NÓS!"
+        ],
+        "jogo_fora": [
+          "ATÉ QUE ENFIM UM DESCANSO...",
+          "VOLTA! GAIA NÃO DORME!",
+          "FUGIU?! COVARDE! ...descansa um pouco, vai."
+        ],
+        "hotbar": [
+          "AGORA SIM, ESTAMOS PREPARADOS!",
+          "HOTBAR ACHADA! QUE COMECE A CARNIFICINA!",
+          "TECLAS PRONTAS! DEDOS PRONTOS! VAI!"
+        ],
+        "config": [
+          "CONFIGURAÇÃO CARREGADA! PODEMOS CONTINUAR!",
+          "TUDO CARREGADO! O CAOS ESTÁ CONFIGURADO!",
+          "PRONTO! NADA PODE NOS PARAR! (quase nada)"
+        ],
+        "erro": [
+          "HMM... ALGUMA COISA DEU ERRADO!",
+          "ERRO! FOGO! PÂNICO! ...tá tudo bem.",
+          "ISSO NÃO ESTAVA NO MEU PLANO!"
+        ],
+        "ocioso": [
+          "GAIA ESTÁ PARTICULARMENTE SILENCIOSA HOJE...",
+          "SILÊNCIO DEMAIS! ALGUÉM VAI GANKAR!",
+          "MEXE ESSE MOUSE! EU ESTOU ENTEDIADO!"
+        ],
+        "perfil": [
+          "NOVO PERFIL! NOVA ERA DE DESTRUIÇÃO!",
+          "TROCOU DE PERFIL! EU AMO MUDANÇAS!",
+          "OUTRA BUILD?! ADORO!"
+        ],
+        "macro": [
+          "MACRO PRONTA! APERTA TUDO!",
+          "MAIS UMA MACRO PRO ARSENAL!",
+          "MACRO SALVA! O CAOS AGORA É AUTOMÁTICO!"
+        ]
+      }
+    },
+    "tryhard": {
+      "nome": "Tryhard",
+      "falas": {
+        "aleatorio": [
+          "Concentre-se. Não podemos desperdiçar essa run.",
+          "Cada segundo importa.",
+          "Essa build tem potencial.",
+          "Não cometa o mesmo erro duas vezes.",
+          "Confira o cooldown antes de entrar na luta.",
+          "Mana cheia antes de entrar. Sempre.",
+          "Um bom dodge vale mais que dez golpes.",
+          "Treino hoje, vitória amanhã.",
+          "Posicionamento ganha luta. Pressa perde.",
+          "Disciplina. Paciência. Execução."
+        ],
+        "jogo_fora": [
+          "Até que enfim um descanso...",
+          "Pausa curta. Hidrate-se e volte.",
+          "Descanse a mão. A próxima luta exige foco."
+        ],
+        "hotbar": [
+          "Agora sim, estamos preparados.",
+          "Hotbar mapeada. Cooldowns sob controle.",
+          "Tudo visível. Agora é execução."
+        ],
+        "config": [
+          "Configuração carregada. Podemos continuar.",
+          "Configuração pronta. Vamos ao que interessa.",
+          "Tudo carregado. Sem desculpas hoje."
+        ],
+        "erro": [
+          "Hmm... alguma coisa deu errado.",
+          "Erro encontrado. Analise e corrija.",
+          "Falhou. Ajuste e tente de novo."
+        ],
+        "ocioso": [
+          "Gaia está particularmente silenciosa hoje.",
+          "Tempo parado é tempo perdido.",
+          "Sem atividade. Aproveite para revisar a build."
+        ],
+        "perfil": [
+          "Perfil trocado. Revise as teclas.",
+          "Nova build carregada. Foco no plano.",
+          "Perfil novo. Teste antes de entrar em luta."
+        ],
+        "macro": [
+          "Macro salva. Teste antes de usar em luta.",
+          "Macro pronta. Consistência é tudo.",
+          "Macro registrada. Execução perfeita, sempre."
+        ]
+      }
+    }
+  }
+}

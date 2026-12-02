@@ -25,22 +25,43 @@ def test_build_shows_the_splash():
     assert "--onefile-windows-splash-screen-image=splash.png" in bat
 
 
-def test_game_bubble_only_while_playing():
+def _fake_app(game_front, mascot_shown, on=True, in_game=True):
+    import CooldownIndicator as C
     shown = []
-    b = U.GameBubble.__new__(U.GameBubble)
-    b.win, b.next, b.until = None, 0.0, 0.0
-    b.say = lambda text, rect, now: shown.append(text)
-    b.hide = lambda: None
-    b.tick(100.0, on=True, playing=False, rect=(0, 0, 1920, 1080))
-    b.tick(10000.0, on=True, playing=False, rect=(0, 0, 1920, 1080))
-    assert shown == []                                      # the game isn't in front: nothing on top of other windows
-    b.tick(200.0, on=False, playing=True, rect=(0, 0, 1920, 1080))
-    b.tick(99999.0, on=False, playing=True, rect=(0, 0, 1920, 1080))
-    assert shown == []                                      # switched off
-    b.next = 0.0
-    b.tick(300.0, on=True, playing=True, rect=(0, 0, 1920, 1080))
-    b.tick(300.0 + U.GAME_MEME_EVERY[1] + 1, on=True, playing=True, rect=(0, 0, 1920, 1080))
-    assert len(shown) == 1
+
+    class B:
+        def __init__(self, name): self.name = name
+        def say(self, line, *a): shown.append((self.name, line))
+    app = C.App.__new__(C.App)
+    app.cfg = {"settings": {"memes_on": on, "meme_in_game": in_game, "meme_pos": None}, "active": ""}
+    app.game_bubble, app.mascot_bubble, app.emulate_banner = B("jogo"), B("mascote"), None
+    app.mascot = type("M", (), {"shown": mascot_shown, "pos": (0, 0), "size": (48, 48)})()
+    app.game_focused = lambda: game_front
+    app._cl_client = lambda now: (0, 0, 1920, 1080)
+    return app, shown
+
+
+def test_a_line_goes_on_the_game_only_while_it_is_in_front():
+    app, shown = _fake_app(game_front=True, mascot_shown=False)
+    app.navaran_fala("oi", 1.0)
+    assert shown == [("jogo", "oi")]
+    app, shown = _fake_app(game_front=False, mascot_shown=True)
+    app.navaran_fala("oi", 1.0)
+    assert shown == [("mascote", "oi")]                     # the game isn't in front: next to the little Navaran
+    app, shown = _fake_app(game_front=True, mascot_shown=False, in_game=False)
+    app.navaran_fala("oi", 1.0)
+    assert shown == []                                      # "Falas também em cima do jogo" off
+
+
+def test_lines_off_means_no_situation_line():
+    import emulate_falas as F
+    app, shown = _fake_app(game_front=True, mascot_shown=False, on=False)
+    app.falas = F.Falas()
+    app.navaran_situacao("hotbar")
+    assert shown == []
+    app.cfg["settings"]["memes_on"] = True
+    app.navaran_situacao("hotbar")
+    assert len(shown) == 1 and shown[0][1] in app.falas.data["personalidades"]["navaran"]["falas"]["hotbar"]
 
 
 def test_game_bubble_sits_on_the_right_of_the_game():

@@ -247,6 +247,10 @@ DEFAULT_SETTINGS = {
     "meme_in_game": True,    # EMULATE: the Navaran says something on the game screen now and then (clicks go through)
     "memes_on": True,        # EMULATE: off = the Navaran never says a line (banner, little Navaran, game screen)
     "meme_pos": None,        # EMULATE: [fx, fy] where the in-game bubble goes on the game window (None = right side)
+    "falas_personalidade": "navaran",  # EMULATE: the Navaran's personality (a key of emulate_falas.json)
+    "falas_min": 90.0,       # EMULATE: a random line every falas_min..falas_max seconds
+    "falas_max": 240.0,
+    "falas_cooldown": 30.0,  # EMULATE: at least this many seconds between ANY two lines
     "mana_coin_color": "",   # EMULATE: the ring colour of the Mana Dash coins ("" = the game's blue), e.g. "#000000"
     "dj_cd": 4.1,            # Whisperer's Double Jump cooldown
     "dj_window": 0.5,        # two Space presses this close together = a double jump
@@ -7445,22 +7449,69 @@ class DayFarmer(Brewer):
     """Day Farm: click the Play button, equip the chair and click the screen, wait (110 s), then the Instant Menu keys (\\ Enter \\),
     and again - until it is turned off (or the game window isn't in front any more). Same machinery as the Brewer (every wait can be cut short)."""
 
-    def __init__(self, waits=None, center_fn=None, loaded_fn=None, load_timeout=90.0, **kw):  # EMULATE: loaded_fn, load_timeout
+    PLAY_TRIES = 3          # EMULATE: Play is clicked again when the game didn't load (a click that didn't take)
+    MENU_TRIES = 3          # EMULATE: the menu keys again when the game is still on screen (it didn't get to the menu)
+    MENU_LOOK = 8.0         # EMULATE: seconds to wait for the HP bar to go away after the menu keys
+
+    def __init__(self, waits=None, center_fn=None, loaded_fn=None, load_timeout=90.0, in_game_fn=None, cursor_in_game_fn=None, **kw):  # EMULATE
         super().__init__(**kw)
         self.waits = waits or (lambda: (1.0, 0.5, 110.0, 15.0))       # (after Play, after the chair key, the farming wait, after the menu keys)
         self.center_fn = center_fn
         self.loaded_fn, self.load_timeout = loaded_fn, load_timeout    # EMULATE: loaded_fn(since) = the game is in (HP bar seen since then)
+        self.in_game_fn = in_game_fn                                   # EMULATE: the HP bar is on screen right now (None = don't check)
+        self.cursor_in_game_fn = cursor_in_game_fn                     # EMULATE: the cursor is already on the game window
 
-    def _wait_loaded(self):  # EMULATE
-        """After Play: wait until the game has loaded (the HP bar is on screen), not a fixed time - loading takes as long as it takes."""
-        if self.loaded_fn is None:
-            return
+    def _wait_loaded(self, timeout):  # EMULATE
+        """After Play: wait until the game has loaded (the HP bar is on screen), not a fixed time. False = it didn't."""
         since, waited = time.time(), 0.0
         while not self.loaded_fn(since):
-            if waited >= self.load_timeout:
-                raise _BrewStop("the game didn't load after Play (%d s): is the Play button in the right place?" % self.load_timeout)
+            if waited >= timeout:
+                return False
             self._wait(0.25)
             waited += 0.25
+        return True
+
+    def _play(self):  # EMULATE
+        """Click Play until the game loads (a click that didn't take, or came while the menu was still loading, is tried again)."""
+        if self.loaded_fn is None:
+            self._click_at(self.recipe["play"])
+            return
+        per = max(10.0, float(self.load_timeout) / self.PLAY_TRIES)
+        for _ in range(self.PLAY_TRIES):
+            self._click_at(self.recipe["play"])
+            if self._wait_loaded(per):
+                return
+        raise _BrewStop("the game didn't load after Play (%d clicks): is the Play button in the right place?" % self.PLAY_TRIES)
+
+    def _to_menu(self):  # EMULATE
+        """The menu keys, and make sure the game really went to the menu (the HP bar goes away); else press them again."""
+        for _ in range(self.MENU_TRIES):
+            self._ok()
+            instant_menu_run(self.key_fn, self.allowed, sleep=self._wait)
+            if self.in_game_fn is None:
+                return
+            waited = 0.0
+            while waited < self.MENU_LOOK:
+                if not self.in_game_fn():
+                    return
+                self._wait(0.25)
+                waited += 0.25
+        raise _BrewStop("couldn't get to the menu (the menu keys were pressed %d times, the game stayed on screen)" % self.MENU_TRIES)
+
+    def _chair_click(self):  # EMULATE
+        """The click after the chair key. Where the cursor already is when it is on the game: moving it while the game holds the
+        mouse (camera) swung the camera around - a "ghost" mouse move."""
+        if self.cursor_in_game_fn is not None and self.cursor_in_game_fn():
+            self._ok()
+            d = tuple(self.delays())
+            self.click_fn(False)
+            self._wait(d[4] if len(d) > 4 else 0.06)
+            self.click_fn(True)
+            return
+        if self.center_fn is not None:                    # ...a click on the screen (the middle of the game window)
+            pt = self.center_fn()
+            if pt is not None:
+                self._click_at(pt)
 
     def start(self, recipe):
         if self.running:
@@ -7484,18 +7535,13 @@ class DayFarmer(Brewer):
         try:
             while True:
                 a, b, c, m = tuple(self.waits())
-                self._click_at(R["play"])                         # 1. the Play button
-                self._wait_loaded()                               # EMULATE: ...until the game has loaded
+                self._play()                                      # 1. the Play button (EMULATE: again until the game loads)
                 self._wait(a)
                 self._tap(R["chair"])                             # 2. the chair...
                 self._wait(b)
-                if self.center_fn is not None:                    # ...and a click on the screen (the middle of the game window)
-                    pt = self.center_fn()
-                    if pt is not None:
-                        self._click_at(pt)
+                self._chair_click()                               # ...and a click (EMULATE: no cursor jump on the game)
                 self._wait(c)                                     # 3. wait
-                self._ok()
-                instant_menu_run(self.key_fn, self.allowed, sleep=self._wait)      # 4. \\ Enter \\
+                self._to_menu()                                   # 4. the menu keys (EMULATE: until the menu is really there)
                 self._wait(m)
                 self.count += 1
                 if self.on_count:
@@ -13237,6 +13283,7 @@ VIR_BOX = "#8ec8ff"                        # name box of a Viribus spell: its ke
 GREEN_BOX = "#a3d484"                      # M2 box: M1 and M2 DON'T share; name box: the move unequips after use
 import emulate_theme  # EMULATE
 import emulate_ui  # EMULATE: pixel-art look (cut corners, living banner, macro editor)
+import emulate_falas  # EMULATE: what the Navaran says (emulate_falas.json) and when
 emulate_theme.apply(ART, globals())  # EMULATE: Navaran "Pantano" theme (art + colours above, and PARCH / GREYT / BROWN)
 emulate_ui.install_frame(ART, globals())  # EMULATE: the pixel-art window (cut corners, no parchment)
 
@@ -14002,6 +14049,8 @@ class App:
         self.check_ov = ChecklistOverlay(r, self.append_log)          # the checklist right of the mana bar
         self.gate_ov = GateOverlay(r, self.append_log)                # the Gate shortcut boxes (right click with a Gate spell)
         self.mascot = Mascot(r, self.mascot_pop, self.mascot_moved)
+        self.falas = emulate_falas.Falas(emulate_falas.carregar(APP_DIR))  # EMULATE: what the Navaran says, and when
+        self.falas_obs = emulate_falas.Observador()
         try:  # EMULATE: the Navaran's speech bubbles, made ONCE now (the tool is in front): a new window per line took the focus from Roblox
             self.game_bubble = emulate_ui.GameBubble(r, (PARCH, BROWN, GREYT), self.fs, ui_img)
             self.mascot_bubble = emulate_ui.MascotBubble(r, (PARCH, BROWN, GREYT), self.fs)
@@ -14593,6 +14642,7 @@ class App:
         self.append_log(msg)
         if cap:
             self.cap_text, self.cap_until = cap, time.time() + 2.5
+        self.navaran_situacao(emulate_falas.situacao_da_mensagem(msg, cap))  # EMULATE: the Navaran comments (now and then)
 
     PERF_JOBS = (("health bar", "hp_failsafe"), ("mana %", "_pct_once"), ("mana dash", "_probe_once"), ("Awakened", "awk_look"),
                  ("inventory", "inv_step"), ("overlays", "overlay_tick"), ("window", "refresh"))
@@ -14630,6 +14680,8 @@ class App:
 
     def append_log(self, msg):
         print(f"[{time.strftime('%H:%M:%S')}] {msg}")
+        if "ERROR" in str(msg):  # EMULATE: "Hmm... alguma coisa deu errado." (the cooldown keeps it rare)
+            self.navaran_situacao("erro")
         try:
             self.msg_lbl.config(text=msg)
         except Exception:
@@ -18089,16 +18141,83 @@ class App:
         elif self.mascot.shown:
             self.mascot.hide()
         # EMULATE: the Navaran talks now and then (the bubbles are made once, at startup: they never take the focus)
-        _S, _on = self.cfg["settings"], emulate_ui.lines_on(self)
-        if getattr(self, "game_bubble", None):          # ... while you play, on the game screen
-            try:
-                _gr = self._cl_client(time.time()) if self.game_focused() else None
-            except Exception:
-                _gr = None
-            self.game_bubble.tick(time.time(), _on and bool(_S.get("meme_in_game", True)), bool(_gr), _gr,
-                                  self.cfg.get("active", ""), pos=_S.get("meme_pos"))
-        if getattr(self, "mascot_bubble", None):        # ... next to the little Navaran while this window is hidden
-            self.mascot_bubble.tick(time.time(), _on and self.mascot.shown, self.mascot.pos, self.mascot.size, self.cfg.get("active", ""))
+        now, _S = time.time(), self.cfg["settings"]
+        gb, mb = getattr(self, "game_bubble", None), getattr(self, "mascot_bubble", None)
+        playing = bool(self.game_focused())
+        if gb:
+            gb.expire(now)
+            if not playing or not (emulate_ui.lines_on(self) and _S.get("meme_in_game", True)):
+                gb.hide()
+        if mb:
+            mb.expire(now)
+            if not self.mascot.shown or not emulate_ui.lines_on(self):
+                mb.hide()
+        if not emulate_ui.lines_on(self) or getattr(self, "falas", None) is None:
+            return
+        sit = self.falas_obs.feed(now, playing, emulate_falas.ocioso_seg())
+        if sit:
+            self.navaran_situacao(sit)
+        line = self.falas.devida(now, self.falas_pers(), (_S.get("falas_min", 90.0), _S.get("falas_max", 240.0)),
+                                 self.falas_cooldown(), self.cfg.get("active", ""))
+        if line:
+            self.navaran_fala(line, now)
+
+    # ---- EMULATE: the Navaran's lines (emulate_falas picks them, the banner / bubbles show them) ----
+    def falas_pers(self):
+        return str(self.cfg["settings"].get("falas_personalidade") or emulate_falas.PADRAO)
+
+    def falas_cooldown(self):
+        try:
+            return max(0.0, float(self.cfg["settings"].get("falas_cooldown", 30.0)))
+        except (TypeError, ValueError):
+            return 30.0
+
+    def navaran_situacao(self, sit):
+        """Something happened (hotbar found, profile changed, an error ...): maybe a line (the cooldown decides)."""
+        if not sit or getattr(self, "falas", None) is None or not emulate_ui.lines_on(self):
+            return
+        now = time.time()
+        line = self.falas.evento(sit, now, self.falas_pers(), self.falas_cooldown(), self.cfg.get("active", ""))
+        if line:
+            self.navaran_fala(line, now)
+
+    def navaran_fala(self, line, now):
+        """Show a line: in the banner, and on the game (if it is in front) or next to the little Navaran."""
+        eb = getattr(self, "emulate_banner", None)
+        if eb is not None:
+            eb.show(line, now)
+        _S = self.cfg["settings"]
+        gb, mb = getattr(self, "game_bubble", None), getattr(self, "mascot_bubble", None)
+        try:
+            if gb and _S.get("meme_in_game", True) and self.game_focused():
+                gb.say(line, self._cl_client(now), now, _S.get("meme_pos"))
+            elif mb and self.mascot.shown:
+                mb.say(line, self.mascot.pos, self.mascot.size, now)
+        except Exception as ex:
+            print(f"Navaran bubble: {ex}")
+
+    def navaran_testar(self):
+        """Settings > "Testar fala" and a click on the Navaran's face: a line right now."""
+        if getattr(self, "falas", None) is None:
+            return
+        now = time.time()
+        self.navaran_fala(self.falas.testar(self.falas_pers(), now, self.cfg.get("active", "")), now)
+
+    def falas_next_pers(self):
+        """Settings: the personality button goes to the next one."""
+        keys = self.falas.personalidades()
+        cur = self.falas_pers()
+        i = next((n for n, (k, _) in enumerate(keys) if k == cur), -1)
+        self.cfg["settings"]["falas_personalidade"] = keys[(i + 1) % len(keys)][0]
+        save_cfg(self.cfg)
+        try:
+            self.btn_falas_pers.lbl.config(text=self.falas_pers_label())
+        except Exception:
+            pass
+        self.navaran_testar()
+
+    def falas_pers_label(self):
+        return "Personalidade: " + dict(self.falas.personalidades()).get(self.falas_pers(), self.falas_pers())
 
     def place_meme_bubble(self):  # EMULATE: Settings > "Posicionar balão" - drag a sample bubble on the game
         def done(pos):
@@ -20444,8 +20563,18 @@ class App:
         def loaded(since):  # EMULATE: the HP bar seen twice in a row, after the Play click
             d_ = getattr(self, "_hp_dbg", None) or {}
             return bool(d_.get("bar")) and d_.get("t", 0.0) > since and getattr(self, "_hp_seen", 0) >= 2
+        def cursor_on_game():  # EMULATE: the cursor is on the game window already (fullscreen: always)
+            r = game_window_rect(str(self.cfg["settings"].get("game_title", "Roblox")))
+            try:                                         # (Windows directly: this runs in the Day Farm thread, not Tk's)
+                pt_ = wintypes.POINT()
+                u32.GetCursorPos(ctypes.byref(pt_))
+                cx, cy = pt_.x, pt_.y
+            except Exception:
+                return False
+            return bool(r) and r[0] <= cx < r[0] + r[2] and r[1] <= cy < r[1] + r[3]
         self.dayfarmer = DayFarmer(waits=waits, center_fn=center, allowed=self.train_allowed, move_fn=lambda x, y: move_cursor(x, y, False),
                                    loaded_fn=loaded, load_timeout=float(self.cfg["settings"].get("dayfarm_load_timeout", 90.0)),  # EMULATE
+                                   in_game_fn=lambda: getattr(self, "_hp_seen", 0) >= 1, cursor_in_game_fn=cursor_on_game,  # EMULATE
                                    delays=lambda: (0.15, 0.25, 1.5, 0.05, 0.06),
                                    on_stop=lambda n, why: self.q.put(("df_stopped", n, why)))
         self._df_ingame, self._df_last = 0.0, None                  # (the in-game time for the webhook starts at 0)
@@ -21642,6 +21771,14 @@ class App:
         self.check_row(inner, "Show the little Navaran while this window is hidden and the game isn't in front", "mascot_on", wrap=230)  # EMULATE
         self.check_row(inner, "Falas do Navaran (desligue se alguma automação perder o foco do jogo)", "memes_on", wrap=230)  # EMULATE
         self.check_row(inner, "Falas também em cima do jogo (o clique passa direto)", "meme_in_game", wrap=230)  # EMULATE
+        row = tk.Frame(inner, bg=PARCH)  # EMULATE: the Navaran's personality + try a line
+        row.pack(fill="x", padx=8, pady=(4, 2))
+        self.btn_falas_pers = PixBtn(row, self.falas_pers_label(), self.falas_next_pers, self.f, 196, 24)
+        self.btn_falas_pers.pack(side="left")
+        PixBtn(row, "Testar fala", self.navaran_testar, self.f, 100, 24).pack(side="left", padx=(6, 0))
+        self.entry_row(inner, "Falas sozinhas: no mínimo a cada (segundos)", "falas_min", float, w=56, h=24, wrap=230)  # EMULATE
+        self.entry_row(inner, "Falas sozinhas: no máximo a cada (segundos)", "falas_max", float, w=56, h=24, wrap=230)  # EMULATE
+        self.entry_row(inner, "Cooldown: segundos entre duas falas quaisquer", "falas_cooldown", float, w=56, h=24, wrap=230)  # EMULATE
         row = tk.Frame(inner, bg=PARCH)  # EMULATE: where the in-game bubble goes
         row.pack(fill="x", padx=8, pady=(4, 2))
         PixBtn(row, "Posicionar balão", self.place_meme_bubble, self.f, 136, 24).pack(side="left")
