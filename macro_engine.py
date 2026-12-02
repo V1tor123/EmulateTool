@@ -104,6 +104,7 @@ KEY_VK.update({"-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDD, ";": 0xBA, "'": 0xDE,
                "\\": 0xDC, "`": 0xC0, "space": 0x20, "enter": 0x0D, "tab": 0x09, "shift": 0xA0, "ctrl": 0xA2, "alt": 0xA4,
                "esc": 0x1B, "backspace": 0x08, "capslock": 0x14})
 KEY_VK.update({"f%d" % i: 0x6F + i for i in range(1, 13)})
+KEY_VK.update({"end": 0x23, "home": 0x24, "insert": 0x2D, "delete": 0x2E, "pageup": 0x21, "pagedown": 0x22})
 VK_TRIGGER = {vk: name for name, vk in KEY_VK.items()}
 VK_TRIGGER.update({0x10: "shift", 0xA1: "shift", 0x11: "ctrl", 0xA3: "ctrl", 0x12: "alt", 0xA5: "alt"})
 MOUSE_KEYS = ("m3", "m4", "m5")

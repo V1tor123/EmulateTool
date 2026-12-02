@@ -14,7 +14,8 @@ SPECIAL = {"space": "space", "enter": "enter", "return": "enter", "tab": "tab", 
 SPECIAL.update({"f%d" % i: "f%d" % i for i in range(1, 13)})
 PLAIN = set("abcdefghijklmnopqrstuvwxyz0123456789-=[];',./\\`")
 CLICK_KEYS = {"lbutton": "click", "click": "click", "rbutton": "rclick"}
-MOUSE_TRIGGERS = {"xbutton1": "m4", "xbutton2": "m5", "mbutton": "m3"}
+MOUSE_TRIGGERS = {"xbutton1": "m4", "xbutton2": "m5", "mbutton": "m3", "pgdn": "pagedown", "pgup": "pageup", "ins": "insert",
+                  "del": "delete"}
 IGNORED_TRIGGERS = {"lbutton", "rbutton"}
 IGNORED_LINE = re.compile(r"^(#|setbatchlines\b|setkeydelay\b|setmousedelay\b|sendmode\b|global\b|settitlematchmode\b|"
                           r"setworkingdir\b|setcapslockstate\b|process\s*,?\s*priority|coordmode\b|;)", re.I)

@@ -87,3 +87,8 @@ def test_down_up_kept_when_apart():
 def test_unknown_special_key_warns():
     macros, warns = A.parse_ahk("q::\nsend {Numpad7}\nreturn")
     assert warns == ["line 2: send {Numpad7}"]
+
+
+def test_navigation_keys_as_triggers():
+    macros, warns = A.parse_ahk("End::\nsend 1\nreturn\nHome::\nsend 2\nreturn\nPgDn::\nsend 3\nreturn")
+    assert [m["trigger"] for m in macros] == ["end", "home", "pagedown"] and warns == []

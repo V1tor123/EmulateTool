@@ -91,3 +91,8 @@ def test_mouse_button_instant_menu():
     app = FakeApp([], imenu="m4")
     assert trig(app, "m4") is True and app.started == [("imenu",)]
     assert trig(app, "m5") is False
+
+
+def test_navigation_triggers_kept():
+    assert M.VK_TRIGGER[0x23] == "end" and M.VK_TRIGGER[0x24] == "home" and M.VK_TRIGGER[0x2E] == "delete"
+    assert CI.clean_macros({"A": [dict(GOOD, trigger="end")]}, {"A": []})["A"][0]["trigger"] == "end"
