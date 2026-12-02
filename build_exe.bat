@@ -70,7 +70,9 @@ if not exist "%TCLDIR%\init.tcl" (
 set TCLARG=--tcl-library-dir="%TCLDIR%" --tk-library-dir="%TKDIR%"
 
 echo [3/3] Building... this takes a while the first time. Do not close this window.
-set NUITKA_ARGS=--onefile --assume-yes-for-downloads --windows-console-mode=disable %ADMINARG% ^
+rem EMULATE: compile with a few cores only, so the PC stays usable (set BUILD_JOBS=12 before running for a faster build)
+if not defined BUILD_JOBS set BUILD_JOBS=6
+set NUITKA_ARGS=--jobs=%BUILD_JOBS% --onefile --assume-yes-for-downloads --windows-console-mode=disable %ADMINARG% ^
   --enable-plugin=tk-inter %TCLARG% --windows-icon-from-ico=EmulateTool.ico %FONTARG% ^
   --include-module=PIL._tkinter_finder --include-module=mss.windows --include-module=pyaudiowpatch ^
   --lto=no --output-dir=dist --output-filename="Emulate Tool.exe"
