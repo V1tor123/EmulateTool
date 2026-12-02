@@ -6038,6 +6038,8 @@ def cursor_pos():
 # macro's own hooks ignore it.
 # ----------------------------------------------------------------------------
 TRAIN_TAG = 0x534E4150                       # dwExtraInfo on everything the trainer sends ("SNAP")
+MACRO_TAG = 0xFFC3D44F                       # EMULATE: what macros send: AutoHotkey's own mark, so the tool treats it like an AHK script
+                                             # (the cooldowns count it, the keybinds leave it alone, and it never starts a macro itself)
 TRAIN_STEP = 0.005                           # wait after the key press / after the click (5 ms)
 TRAIN_REST = 0.100                           # wait after un-equipping (100 ms)
 TRAIN_HOLD = 0.001                           # how long a key / the mouse button stays down
@@ -6549,25 +6551,25 @@ if IS_WIN:
     def _send_input(inp):
         u32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
 
-    def send_key(name, up=False):
+    def send_key(name, up=False, tag=TRAIN_TAG):  # EMULATE: tag
         sc = next((c for c, n in SCAN_HOTBAR.items() if n == name), None)
         if sc is not None:                                   # "-" / "=": sent by PLACE (scan code), so every keyboard layout presses the right slot
-            _send_input(_INPUT(1, _INPUTUNION(ki=_KEYBDINPUT(0, sc, 8 | (2 if up else 0), 0, TRAIN_TAG))))
+            _send_input(_INPUT(1, _INPUTUNION(ki=_KEYBDINPUT(0, sc, 8 | (2 if up else 0), 0, tag))))
             return
         vk = SEND_VK[name]
-        inp = _INPUT(1, _INPUTUNION(ki=_KEYBDINPUT(vk, scan_for_vk(vk, u32.MapVirtualKeyW), 2 if up else 0, 0, TRAIN_TAG)))
+        inp = _INPUT(1, _INPUTUNION(ki=_KEYBDINPUT(vk, scan_for_vk(vk, u32.MapVirtualKeyW), 2 if up else 0, 0, tag)))
         _send_input(inp)
 
-    def send_click(up=False):
-        inp = _INPUT(0, _INPUTUNION(mi=_MOUSEINPUT(0, 0, 0, 4 if up else 2, 0, TRAIN_TAG)))
+    def send_click(up=False, tag=TRAIN_TAG):  # EMULATE: tag
+        inp = _INPUT(0, _INPUTUNION(mi=_MOUSEINPUT(0, 0, 0, 4 if up else 2, 0, tag)))
         _send_input(inp)
 
     def send_scan_key(scan, up=False):
         """A hardware-style key press: only the scan code with KEYEVENTF_SCANCODE (no virtual key), the way a real keyboard reports it."""
         _send_input(_INPUT(1, _INPUTUNION(ki=_KEYBDINPUT(0, int(scan), 8 | (2 if up else 0), 0, TRAIN_TAG))))
 
-    def send_rclick(up=False):
-        inp = _INPUT(0, _INPUTUNION(mi=_MOUSEINPUT(0, 0, 0, 16 if up else 8, 0, TRAIN_TAG)))
+    def send_rclick(up=False, tag=TRAIN_TAG):  # EMULATE: tag
+        inp = _INPUT(0, _INPUTUNION(mi=_MOUSEINPUT(0, 0, 0, 16 if up else 8, 0, tag)))
         _send_input(inp)
 
     def send_rclick_key(up=False):
@@ -6626,13 +6628,13 @@ else:
     def move_cursor(x, y, nudge=True):
         pass
 
-    def send_key(name, up=False):
+    def send_key(name, up=False, tag=TRAIN_TAG):  # EMULATE: tag
         pass
 
-    def send_click(up=False):
+    def send_click(up=False, tag=TRAIN_TAG):  # EMULATE: tag
         pass
 
-    def send_rclick(up=False):
+    def send_rclick(up=False, tag=TRAIN_TAG):  # EMULATE: tag
         pass
 
     def send_rclick_key(up=False):
@@ -10538,7 +10540,7 @@ class InputWatcher(threading.Thread):
                             self.app.q.put(("imenu",))                  # (a key press = one Instant Menu, whatever other keys are held)
                         elif not is_down:
                             self._imenu_held = False
-                    if physical and self.kb_capture is None:  # EMULATE: macro triggers
+                    if real and self.kb_capture is None:  # EMULATE: macro triggers
                         _mname = macro_engine.VK_TRIGGER.get(info.vkCode)
                         if _mname and self.app.input_trigger(_mname, is_down):
                             return 1
@@ -13176,7 +13178,8 @@ class App:
         self.miner = AutoMiner(allowed=self.train_allowed, on_stop=lambda why: self.q.put(("pick_stopped", why)))
         self.tracker.pick_cb = self.pick_mine
         self.inputs = InputWatcher(self)
-        self.macro_runner = macro_engine.MacroRunner(self.macro_key, send_click, send_rclick, precise_sleep,  # EMULATE
+        self.macro_runner = macro_engine.MacroRunner(self.macro_key, lambda up=False: send_click(up, MACRO_TAG),  # EMULATE
+                                                     lambda up=False: send_rclick(up, MACRO_TAG), precise_sleep,  # EMULATE
                                                      self.macro_allowed)  # EMULATE
         self.kb_map = {}                          # pressed key id -> what the tool presses instead (Extras > Keybinds)
         self.apply_keybinds()
@@ -20347,9 +20350,9 @@ class App:
     def macro_key(self, name, up=False):  # EMULATE
         """A key of a macro: the hotbar / known keys like the rest of the tool, any other one by its US-place virtual key."""
         if name in SEND_VK:
-            send_key(name, up)
+            send_key(name, up, MACRO_TAG)
         else:
-            send_raw_key(macro_engine.KEY_VK[name], 0, up)
+            send_raw_key(macro_engine.KEY_VK[name], 0, up, tag=MACRO_TAG)
 
     def macro_allowed(self):  # EMULATE
         return self.train_allowed() and getattr(self, "chat_open", False) is not True

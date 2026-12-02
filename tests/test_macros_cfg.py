@@ -96,3 +96,26 @@ def test_mouse_button_instant_menu():
 def test_navigation_triggers_kept():
     assert M.VK_TRIGGER[0x23] == "end" and M.VK_TRIGGER[0x24] == "home" and M.VK_TRIGGER[0x2E] == "delete"
     assert CI.clean_macros({"A": [dict(GOOD, trigger="end")]}, {"A": []})["A"][0]["trigger"] == "end"
+
+
+SRC = open(CI.__file__, encoding="utf-8").read()
+
+
+def test_macro_input_is_marked_like_autohotkey():
+    """The cooldown tracker counts AutoHotkey's keys / clicks (and keybinds leave them alone): macro input carries its mark."""
+    assert CI.is_ahk_extra(CI.MACRO_TAG) and CI.MACRO_TAG != CI.TRAIN_TAG
+
+
+def test_senders_take_a_tag():
+    import inspect
+    for fn in (CI.send_key, CI.send_click, CI.send_rclick):
+        assert inspect.signature(fn).parameters["tag"].default == CI.TRAIN_TAG
+
+
+def test_macro_runner_sends_with_the_macro_tag():
+    assert "send_click(up, MACRO_TAG)" in SRC and "send_rclick(up, MACRO_TAG)" in SRC
+    assert "send_key(name, up, MACRO_TAG)" in SRC and "tag=MACRO_TAG" in SRC
+
+
+def test_only_real_keys_start_macros():
+    assert "if real and self.kb_capture is None:  # EMULATE: macro triggers" in SRC
