@@ -97,7 +97,7 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7.14"  # EMULATE: upstream version + our revision
+APP_VERSION = "1.3.7.15"  # EMULATE: upstream version + our revision
 UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
 RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
@@ -245,6 +245,8 @@ DEFAULT_SETTINGS = {
     "auto_bard": False,      # EMULATE: Auto Bard (OFF by default: the game's moderation no longer allows it)
     "bard_offset_ms": -12.0, # EMULATE: Auto Bard click timing: negative = a bit before the ring closes
     "meme_in_game": True,    # EMULATE: the Navaran says something on the game screen now and then (clicks go through)
+    "memes_on": True,        # EMULATE: off = the Navaran never says a line (banner, little Navaran, game screen)
+    "meme_pos": None,        # EMULATE: [fx, fy] where the in-game bubble goes on the game window (None = right side)
     "mana_coin_color": "",   # EMULATE: the ring colour of the Mana Dash coins ("" = the game's blue), e.g. "#000000"
     "dj_cd": 4.1,            # Whisperer's Double Jump cooldown
     "dj_window": 0.5,        # two Space presses this close together = a double jump
@@ -14000,6 +14002,12 @@ class App:
         self.check_ov = ChecklistOverlay(r, self.append_log)          # the checklist right of the mana bar
         self.gate_ov = GateOverlay(r, self.append_log)                # the Gate shortcut boxes (right click with a Gate spell)
         self.mascot = Mascot(r, self.mascot_pop, self.mascot_moved)
+        try:  # EMULATE: the Navaran's speech bubbles, made ONCE now (the tool is in front): a new window per line took the focus from Roblox
+            self.game_bubble = emulate_ui.GameBubble(r, (PARCH, BROWN, GREYT), self.fs, ui_img)
+            self.mascot_bubble = emulate_ui.MascotBubble(r, (PARCH, BROWN, GREYT), self.fs)
+        except Exception as ex:
+            self.game_bubble = self.mascot_bubble = False
+            self.append_log(f"Navaran speech bubbles off: {ex}")
         if self.cfg.pop("_dash_fresh", None):                          # first start: put the coins where the game has them
             for k_, v_ in default_dashpos(*screen_size(r)).items():       # (in place: the Move / resize buttons already hold these very dicts)
                 if k_ in self.cfg["dashpos"]:
@@ -14395,7 +14403,9 @@ class App:
                 self._ghost_sc = sc
                 self.corner_ghost(sc)
         elif self._drag:
-            self.root.geometry(f"+{e.x_root - self._drag[0]}+{e.y_root - self._drag[1]}")
+            _x, _y = e.x_root - self._drag[0], e.y_root - self._drag[1]
+            if not emulate_ui.move_now(self.root, _x, _y):  # EMULATE: moved at once (Tk's geometry() waited for idle: the window lagged)
+                self.root.geometry(f"+{_x}+{_y}")
 
     # ---- the notice window: a dark panel over the page area (title, subtitle, lines, Close). The "What's New?" log uses it; later pop-ups can too ----
     def close_notice(self):
@@ -18078,16 +18088,34 @@ class App:
             self.mascot.show(x, y)
         elif self.mascot.shown:
             self.mascot.hide()
-        if getattr(self, "game_bubble", None) is None:  # EMULATE: ... and while you play, on the game screen
-            self.game_bubble = emulate_ui.GameBubble(self.root, (PARCH, BROWN, GREYT), self.fs, ui_img)
+        # EMULATE: the Navaran talks now and then (the bubbles are made once, at startup: they never take the focus)
+        _S, _on = self.cfg["settings"], emulate_ui.lines_on(self)
+        if getattr(self, "game_bubble", None):          # ... while you play, on the game screen
+            try:
+                _gr = self._cl_client(time.time()) if self.game_focused() else None
+            except Exception:
+                _gr = None
+            self.game_bubble.tick(time.time(), _on and bool(_S.get("meme_in_game", True)), bool(_gr), _gr,
+                                  self.cfg.get("active", ""), pos=_S.get("meme_pos"))
+        if getattr(self, "mascot_bubble", None):        # ... next to the little Navaran while this window is hidden
+            self.mascot_bubble.tick(time.time(), _on and self.mascot.shown, self.mascot.pos, self.mascot.size, self.cfg.get("active", ""))
+
+    def place_meme_bubble(self):  # EMULATE: Settings > "Posicionar balão" - drag a sample bubble on the game
+        def done(pos):
+            self.cfg["settings"]["meme_pos"] = [pos[0], pos[1]]
+            save_cfg(self.cfg)
+            self.say("Balão das falas posicionado.")
         try:
-            _gr = self._cl_client(time.time()) if self.game_focused() else None
-        except Exception:
-            _gr = None
-        self.game_bubble.tick(time.time(), bool(self.cfg["settings"].get("meme_in_game", True)), bool(_gr), _gr, self.cfg.get("active", ""))
-        if getattr(self, "mascot_bubble", None) is None:  # EMULATE: the little Navaran talks now and then
-            self.mascot_bubble = emulate_ui.MascotBubble(self.root, (PARCH, BROWN, GREYT), self.fs)
-        self.mascot_bubble.tick(time.time(), self.mascot.shown, self.mascot.pos, self.mascot.size, self.cfg.get("active", ""))
+            face = getattr(getattr(self, "game_bubble", None), "face", None)
+            emulate_ui.BubblePlacer(self.root, (PARCH, BROWN, GREYT), self.fs, face, self._cl_client(time.time()),
+                                    self.cfg["settings"].get("meme_pos"), done)
+        except Exception as ex:
+            self.append_log(f"Couldn't open the bubble placer: {ex}")
+
+    def reset_meme_bubble(self):  # EMULATE
+        self.cfg["settings"]["meme_pos"] = None
+        save_cfg(self.cfg)
+        self.say("Balão das falas de volta ao lugar padrão.")
 
     def mascot_pop(self):
         """Clicked: the macro window comes back and the Scroom goes away."""
@@ -21612,7 +21640,12 @@ class App:
         self.entry_row(inner, "Cast Run: seconds the same spell can't be clicked again after a Cast Run (0 = no lock)", "cast_run_lock", float, w=56, h=24, wrap=230)
         self.entry_row(inner, "Game window title contains", "game_title", str, w=100, h=24, wrap=150)
         self.check_row(inner, "Show the little Navaran while this window is hidden and the game isn't in front", "mascot_on", wrap=230)  # EMULATE
-        self.check_row(inner, "The Navaran talks on the game screen now and then (clicks go through)", "meme_in_game", wrap=230)  # EMULATE
+        self.check_row(inner, "Falas do Navaran (desligue se alguma automação perder o foco do jogo)", "memes_on", wrap=230)  # EMULATE
+        self.check_row(inner, "Falas também em cima do jogo (o clique passa direto)", "meme_in_game", wrap=230)  # EMULATE
+        row = tk.Frame(inner, bg=PARCH)  # EMULATE: where the in-game bubble goes
+        row.pack(fill="x", padx=8, pady=(4, 2))
+        PixBtn(row, "Posicionar balão", self.place_meme_bubble, self.f, 136, 24).pack(side="left")
+        PixBtn(row, "Posição padrão", self.reset_meme_bubble, self.f, 124, 24).pack(side="left", padx=(6, 0))
         for text, key, cast in (("Click grace near the end (sec)", "grace", float),
                                 ("Red box strength (0.1 - 1)", "opacity", float),
                                 ("Show tenths under (sec, 0 = off)", "tenths_under", float),

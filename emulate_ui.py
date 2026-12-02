@@ -49,7 +49,7 @@ class Banner:
 
     def caption(self, cap):
         """The caption the tool wants to show -> what the Navaran says. A real message (Armed, Running ...) always wins."""
-        if cap == "Tracking" and getattr(self, "now", 0.0) < getattr(self, "meme_until", 0.0) and getattr(self, "meme", ""):
+        if cap == "Tracking" and lines_on(getattr(self, "app", None)) and getattr(self, "now", 0.0) < getattr(self, "meme_until", 0.0) and getattr(self, "meme", ""):
             return self.meme
         if self.mood == "sleep" and cap == "Tracking":
             return "Zzz... (game not in front)"
@@ -64,6 +64,9 @@ class Banner:
     def say_now(self, now=None):
         import time as _t
         now = _t.time() if now is None else now
+        if not lines_on(getattr(self, "app", None)):                       # the lines are switched off (Settings)
+            self.meme, self.meme_until = "", 0.0
+            return
         self.meme, self.meme_until = pick_line(self.profile()), now + MEME_SHOW
         self.next_meme = now + random.uniform(*MEME_EVERY)
 
@@ -231,6 +234,14 @@ MEME_EVERY = (40.0, 90.0)          # seconds between lines on their own
 MEME_SHOW = 7.0                    # how long a line stays in the bubble
 
 
+def lines_on(app):
+    """Settings > "Falas do Navaran": off = no line anywhere (banner, little Navaran, game screen)."""
+    try:
+        return bool(app.cfg["settings"].get("memes_on", True))
+    except Exception:
+        return True
+
+
 def pick_line(profile="", rnd=random):
     """A line for the Navaran to say. A Faceless profile hears the Faceless lines more often."""
     if "faceless" in str(profile).lower() and rnd.random() < 0.4:
@@ -238,12 +249,86 @@ def pick_line(profile="", rnd=random):
     return rnd.choice([l for v in MEME_LINES.values() for l in v])
 
 
+class QuietBubble:
+    """A speech-bubble window that NEVER takes the focus. It is made once and then only shown / hidden with its text
+    changed: making a new Tk window for every line activated it for a moment, so Roblox lost the focus (fullscreen
+    left, the taskbar showed, automations that need the game in front broke). Same trick as the tool's own overlays:
+    the window gets 'no-activate' before it is ever shown to the game, and Windows shows it with SWP_NOACTIVATE."""
+
+    def __init__(self, root, colors, font, face=None, wrap=240, through=True):
+        page, text, line = colors
+        self.through = through
+        w = self.win = tk.Toplevel(root)
+        w.overrideredirect(True)
+        w.configure(bg=line)
+        w.attributes("-topmost", True)
+        try:
+            w.attributes("-alpha", 0.97)                    # (a layered window is only drawn with an alpha set)
+        except tk.TclError:
+            pass
+        body = tk.Frame(w, bg=page)
+        body.pack(padx=2, pady=2)
+        if face is not None:
+            tk.Label(body, image=face, bg=page, bd=0).pack(side="left", padx=(6, 2), pady=6)
+        self.label = tk.Label(body, text="", font=font, bg=page, fg=text, wraplength=wrap, justify="left", padx=6, pady=6)
+        self.label.pack(side="left")
+        chamfer(w, line, 3)
+        w.geometry("1x1+-3000+-3000")                         # made off screen, at startup (the tool is in front then)
+        w.update_idletasks()
+        self._quiet()
+        self._win32_show(False)
+        self.shown, self.until = False, 0.0
+
+    def _hwnd(self):
+        return _u32().GetParent(self.win.winfo_id()) or self.win.winfo_id()
+
+    def _quiet(self):
+        if self.through:
+            click_through(self.win)
+        else:
+            no_activate(self.win)
+
+    def _win32_show(self, on, x=0, y=0, w=0, h=0):
+        """Show / hide through Windows itself: never activates. (Tk keeps thinking the window is up: it never maps it
+        again, so it never gets a chance to activate it either.)"""
+        try:
+            u = _u32()
+            hwnd = self._hwnd()
+            if on:
+                u.SetWindowPos(hwnd, -1, int(x), int(y), int(w), int(h), 0x10 | 0x40)   # HWND_TOPMOST, NOACTIVATE | SHOWWINDOW
+            else:
+                u.ShowWindow(hwnd, 0)                         # SW_HIDE
+            return True
+        except Exception:
+            if on:
+                self.win.deiconify()
+            else:
+                self.win.withdraw()
+            return False
+
+    def show(self, text, place, now, secs=None):
+        """place(width, height) -> (x, y) on the screen."""
+        self.label.config(text=text)
+        self.win.update_idletasks()
+        bw, bh = self.win.winfo_reqwidth(), self.win.winfo_reqheight()
+        x, y = place(bw, bh)
+        self.win.geometry(f"{bw}x{bh}+{int(x)}+{int(y)}")
+        self.win.update_idletasks()
+        self._quiet()                                         # (cheap) still no-activate before it shows
+        self._win32_show(True, x, y, bw, bh)
+        self.shown, self.until = True, now + (MEME_SHOW if secs is None else secs)
+
+    def hide(self):
+        if self.shown:
+            self._win32_show(False)
+            self.shown = False
+
+
 class MascotBubble:
     """A small speech bubble next to the little Navaran in the corner of the screen (while the tool is hidden)."""
 
     def __init__(self, root, colors, font):
-        self.root, (self.page, self.text, self.line), self.font = root, colors, font
-        self.win = None
+        self.bubble = QuietBubble(root, colors, font, wrap=220, through=False)
         self.until = 0.0
         self.next = 0.0
 
@@ -254,34 +339,21 @@ class MascotBubble:
             return
         if not self.next:
             self.next = now + random.uniform(*MEME_EVERY)
-        if self.win is not None and now >= self.until:
+        if getattr(self, "bubble", None) is not None and self.bubble.shown and now >= self.bubble.until:
             self.hide()
         if now >= self.next:
             self.next = now + random.uniform(*MEME_EVERY)
             self.say(pick_line(profile), pos, size, now)
 
     def say(self, text, pos, size, now):
-        self.hide()
-        w = self.win = tk.Toplevel(self.root)
-        w.overrideredirect(True)
-        w.attributes("-topmost", True)
-        w.configure(bg=self.line)
-        tk.Label(w, text=text, font=self.font, bg=self.page, fg=self.text, wraplength=220, justify="left",
-                 padx=8, pady=6).pack(padx=2, pady=2)
-        chamfer(w, self.line, 3)
-        w.update_idletasks()
-        bw, bh = w.winfo_reqwidth(), w.winfo_reqheight()
-        x, y = int(pos[0]) - bw - 6, int(pos[1]) + max(0, (size[1] - bh) // 2)
-        w.geometry(f"+{max(0, x)}+{max(0, y)}")
-        self.until = now + MEME_SHOW
+        def place(bw, bh):
+            return max(0, int(pos[0]) - bw - 6), max(0, int(pos[1]) + max(0, (size[1] - bh) // 2))
+        self.bubble.show(text, place, now)
+        self.until = self.bubble.until
 
     def hide(self):
-        if self.win is not None:
-            try:
-                self.win.destroy()
-            except Exception:
-                pass
-            self.win = None
+        if getattr(self, "bubble", None) is not None:
+            self.bubble.hide()
 
 
 # ---------- the window fits the screen ----------
@@ -563,19 +635,34 @@ def close_splash():
 GAME_MEME_EVERY = (60.0, 150.0)
 
 
-def game_bubble_xy(rect, bw, bh):
-    """Where the bubble goes: the right side of the game window, a bit below the middle (away from the hotbar)."""
+def game_bubble_xy(rect, bw, bh, pos=None):
+    """Where the bubble goes. pos = (fx, fy): its top-left corner as a fraction of the game window (Settings >
+    "Posicionar balão"), kept inside the game. No pos: the right side, a bit below the middle (away from the hotbar)."""
     L, T, W, H = rect
-    return int(L + W - bw - 20), int(T + H * 0.62)
+    try:
+        fx, fy = float(pos[0]), float(pos[1])
+    except (TypeError, ValueError, IndexError):
+        return int(L + W - bw - 20), int(T + H * 0.62)
+    x = min(max(L + int(round(fx * W)), L), L + W - bw)
+    y = min(max(T + int(round(fy * H)), T), T + H - bh)
+    return int(x), int(y)
+
+
+def bubble_fraction(rect, x, y):
+    """The other way round: a bubble at (x, y) on the screen -> (fx, fy) on the game window, saved in the settings."""
+    L, T, W, H = rect
+    return (round((x - L) / float(max(1, W)), 4), round((y - T) / float(max(1, H)), 4))
 
 
 class GameBubble:
     def __init__(self, root, colors, font, ui_img):
-        self.root, (self.page, self.text, self.line), self.font = root, colors, font
+        self.colors, self.font = colors, font
         self.face = ui_img(emulate_theme.head_image(32))
-        self.win, self.next, self.until = None, 0.0, 0.0
+        self.bubble = QuietBubble(root, colors, font, face=self.face, wrap=240, through=True)
+        self.next, self.until, self.pos = 0.0, 0.0, None
 
-    def tick(self, now, on, playing, rect, profile=""):
+    def tick(self, now, on, playing, rect, profile="", pos=None):
+        self.pos = pos
         if not (on and playing) or rect is None:
             self.hide()
             if not on:
@@ -583,46 +670,112 @@ class GameBubble:
             return
         if not self.next:
             self.next = now + random.uniform(*GAME_MEME_EVERY)
-        if self.win is not None and now >= self.until:
+        if getattr(self, "bubble", None) is not None and self.bubble.shown and now >= self.bubble.until:
             self.hide()
         if now >= self.next:
             self.next = now + random.uniform(*GAME_MEME_EVERY)
             self.say(pick_line(profile), rect, now)
 
     def say(self, text, rect, now):
-        self.hide()
-        w = self.win = tk.Toplevel(self.root)
-        w.overrideredirect(True)
-        w.attributes("-topmost", True)
-        w.configure(bg=self.line)
-        body = tk.Frame(w, bg=self.page)
-        body.pack(padx=2, pady=2)
-        tk.Label(body, image=self.face, bg=self.page, bd=0).pack(side="left", padx=(6, 2), pady=6)
-        tk.Label(body, text=text, font=self.font, bg=self.page, fg=self.text, wraplength=240, justify="left",
-                 padx=6, pady=6).pack(side="left")
-        chamfer(w, self.line, 3)
-        w.update_idletasks()
-        x, y = game_bubble_xy(rect, w.winfo_reqwidth(), w.winfo_reqheight())
-        w.geometry(f"+{x}+{y}")
-        click_through(w)
-        self.until = now + MEME_SHOW
+        self.bubble.show(text, lambda bw, bh: game_bubble_xy(rect, bw, bh, getattr(self, "pos", None)), now)
+        self.until = self.bubble.until
 
     def hide(self):
-        if self.win is not None:
-            try:
-                self.win.destroy()
-            except Exception:
-                pass
-            self.win = None
+        if getattr(self, "bubble", None) is not None:
+            self.bubble.hide()
+
+
+class BubblePlacer:
+    """Settings > "Posicionar balão": a sample bubble on the game window. Drag it; double-click saves, Esc / right
+    click cancels. on_done((fx, fy)) gets the new place."""
+
+    def __init__(self, root, colors, font, face, rect, pos, on_done):
+        page, text, line = colors
+        self.rect, self.on_done = rect, on_done
+        w = self.win = tk.Toplevel(root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.configure(bg=line)
+        body = tk.Frame(w, bg=page)
+        body.pack(padx=2, pady=2)
+        parts = [w, body]
+        if face is not None:
+            f = tk.Label(body, image=face, bg=page, bd=0)
+            f.pack(side="left", padx=(6, 2), pady=6)
+            parts.append(f)
+        lab = tk.Label(body, text="As falas aparecem aqui.\nArraste o balão. Clique duas vezes pra salvar\n(Esc ou botão direito cancela).",
+                       font=font, bg=page, fg=text, justify="left", padx=6, pady=6, cursor="fleur")
+        lab.pack(side="left")
+        parts.append(lab)
+        chamfer(w, line, 3)
+        w.update_idletasks()
+        x, y = game_bubble_xy(rect, w.winfo_reqwidth(), w.winfo_reqheight(), pos)
+        w.geometry(f"+{x}+{y}")
+        self._grab = None
+        for p in parts:
+            p.bind("<ButtonPress-1>", self._press)
+            p.bind("<B1-Motion>", self._move)
+            p.bind("<Double-Button-1>", lambda e: self.close(True))
+            p.bind("<Button-3>", lambda e: self.close(False))
+        w.bind("<Escape>", lambda e: self.close(False))
+        try:
+            w.focus_force()
+        except Exception:
+            pass
+
+    def _press(self, e):
+        self._grab = (e.x_root - self.win.winfo_x(), e.y_root - self.win.winfo_y())
+
+    def _move(self, e):
+        if self._grab:
+            self.win.geometry(f"+{e.x_root - self._grab[0]}+{e.y_root - self._grab[1]}")
+
+    def close(self, save):
+        try:
+            x, y = self.win.winfo_x(), self.win.winfo_y()
+            self.win.destroy()
+        except Exception:
+            return
+        if save:
+            fx, fy = bubble_fraction(self.rect, x, y)
+            self.on_done((min(max(fx, 0.0), 1.0), min(max(fy, 0.0), 1.0)))
+
+
+def _u32():
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    return u
+
+
+def _add_exstyle(win, bits):
+    try:
+        u32 = _u32()
+        hwnd = u32.GetParent(win.winfo_id()) or win.winfo_id()
+        ex = u32.GetWindowLongW(hwnd, -20)
+        if ex | bits != ex:                                 # (only written when something is missing)
+            u32.SetWindowLongW(hwnd, -20, ex | bits)
+    except Exception:
+        pass
+
+
+def move_now(win, x, y):
+    """Move a window RIGHT NOW (Windows). Tk's geometry("+x+y") waits until Tk is idle, and while you drag the
+    window the mouse events and the 33 ms tick keep it busy: the window trailed behind the cursor."""
+    try:
+        u32 = _u32()
+        hwnd = u32.GetParent(win.winfo_id()) or win.winfo_id()
+        return bool(u32.SetWindowPos(hwnd, 0, int(x), int(y), 0, 0, 0x1 | 0x4 | 0x10))   # NOSIZE | NOZORDER | NOACTIVATE
+    except Exception:
+        return False
 
 
 def click_through(win):
     """The mouse goes through the window to the game, and the window never takes the focus from it (Windows)."""
-    try:
-        import ctypes
-        u32 = ctypes.windll.user32
-        hwnd = u32.GetParent(win.winfo_id()) or win.winfo_id()
-        ex = u32.GetWindowLongW(hwnd, -20)
-        u32.SetWindowLongW(hwnd, -20, ex | 0x80000 | 0x20 | 0x08000000 | 0x80)   # layered, transparent, no-activate, tool window
-    except Exception:
-        pass
+    _add_exstyle(win, 0x80000 | 0x20 | 0x08000000 | 0x80)   # layered, transparent, no-activate, tool window
+
+
+def no_activate(win):
+    """Clickable, but never takes the focus and has no taskbar button."""
+    _add_exstyle(win, 0x08000000 | 0x80)
