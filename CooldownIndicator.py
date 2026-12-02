@@ -7733,15 +7733,14 @@ class DayFarmer(Brewer):
                 return
         self._alert("menu", "Day Farm: the menu keys didn't take you out of the game (%d times) - leaving through Roblox's menu." % self.MENU_TRIES)
         for _ in range(self.LEAVE_TRIES):
-            before = self._snap()
             self._press(("esc", "l", "enter"))
             t = 0.0
             while t < self.MENU_LOOK:
                 self._window_check()                     # (Roblox closes the game window when it leaves: that is the stop)
-                if self._held("out", self.OUT_HOLD, self.OUT_HOLD + 1.0):
-                    now = self._snap()
-                    if before is None or now is None or not play_text_same(before, now):
-                        raise _BrewStop("left the game through Roblox's menu (the menu keys didn't work) - your character is safe")
+                if self.menu_ref is not None and self._held("out", self.OUT_HOLD, self.OUT_HOLD + 1.0) and self._menu_pic():
+                    raise _BrewStop("back at the menu after Roblox's menu (the menu keys didn't work) - your character is safe")
+                if self.menu_ref is None:
+                    self._nap(self.OUT_HOLD + 1.0)       # (no picture of the menu: only the window closing is proof)
                 t += self.OUT_HOLD + 1.0
         self._alert("stuck", "Day Farm: STILL IN THE GAME - neither the menu keys nor Roblox's Leave worked. Go to the PC!")
         raise _BrewStop("couldn't get out of the game - go to the PC")

@@ -570,6 +570,7 @@
  "couldn't get out of the game - go to the PC": "não conseguiu sair do jogo - vai no PC",
  "the Roblox window closed - the character is out of the game": "a janela do Roblox fechou - o personagem está fora do jogo",
  "the health bar wasn't recognised after Play - the character was taken to the menu (check Settings > Health bar)": "a barra de vida não foi reconhecida depois do Play - o personagem foi levado pro menu (confira Configurações > Barra de vida)",
+ "back at the menu after Roblox's menu (the menu keys didn't work) - your character is safe": "de volta ao menu depois do menu do Roblox (as teclas do menu não funcionaram) - seu personagem está seguro",
  "__templates__": {
   "'{}' is a normal move again.": "'{}' voltou a ser um move normal.",
   "'{}' is a potion (green name box): click the screen to drink it (2 s).": "'{}' é uma poção (caixa de nome verde): clique na tela pra beber (2 s).",
