@@ -553,6 +553,23 @@
  "The lines show up here.\nDrag the bubble. Double-click to save\n(Esc or right-click cancels).": "As falas aparecem aqui.\nArraste o balão. Clique duas vezes pra salvar\n(Esc ou botão direito cancela).",
  "Language: English": "Idioma: English",
  "Language: Português": "Idioma: Português",
+ "look at the game": "olhar o jogo",
+ "click Play": "clicar no Play",
+ "go to the menu": "ir pro menu",
+ "equip the chair": "equipar a cadeira",
+ "click the chair": "clicar a cadeira",
+ "click": "clicar",
+ "Day Farm: the character is in the game - to the menu first.": "Day Farm: o personagem está no jogo - primeiro pro menu.",
+ "Day Farm: this isn't the menu - the menu keys first.": "Day Farm: isso não é o menu - primeiro as teclas do menu.",
+ "Day Farm: the health bar is gone (died / out of the game?) - next round.": "Day Farm: a barra de vida sumiu (morreu / saiu do jogo?) - próxima rodada.",
+ "Day Farm: the game didn't load after Play.": "Day Farm: o jogo não carregou depois do Play.",
+ "Day Farm: the game took too long to load - taking the character back out and stopping.": "Day Farm: o jogo demorou demais pra carregar - tirando o personagem do jogo e parando.",
+ "Day Farm: no health bar after Play, and the menu is gone - taking the character to the menu and stopping.": "Day Farm: sem barra de vida depois do Play e o menu sumiu - levando o personagem pro menu e parando.",
+ "Day Farm: STILL IN THE GAME - neither the menu keys nor Roblox's Leave worked. Go to the PC!": "Day Farm: AINDA NO JOGO - nem as teclas do menu nem o Sair do Roblox funcionaram. Vai no PC!",
+ "left the game through Roblox's menu (the menu keys didn't work) - your character is safe": "saiu do jogo pelo menu do Roblox (as teclas do menu não funcionaram) - seu personagem está seguro",
+ "couldn't get out of the game - go to the PC": "não conseguiu sair do jogo - vai no PC",
+ "the Roblox window closed - the character is out of the game": "a janela do Roblox fechou - o personagem está fora do jogo",
+ "the health bar wasn't recognised after Play - the character was taken to the menu (check Settings > Health bar)": "a barra de vida não foi reconhecida depois do Play - o personagem foi levado pro menu (confira Configurações > Barra de vida)",
  "__templates__": {
   "'{}' is a normal move again.": "'{}' voltou a ser um move normal.",
   "'{}' is a potion (green name box): click the screen to drink it (2 s).": "'{}' é uma poção (caixa de nome verde): clique na tela pra beber (2 s).",
@@ -705,6 +722,12 @@
   "Slots seen on the screen: {}  ({} looks/s, last {}s ago)": "Slots vistos na tela: {}  ({} olhadas/s, última há {}s)",
   "Slots seen on the screen: {}  ({} looks/s, no look yet)": "Slots vistos na tela: {}  ({} olhadas/s, nenhuma ainda)",
   "Personality: {}": "Personalidade: {}",
-  "the game window is not in front (title: '{}')": "a janela do jogo não está na frente (título: '{}')"
+  "the game window is not in front (title: '{}')": "a janela do jogo não está na frente (título: '{}')",
+  "Day Farm is waiting for the game to be in front again (to {}).": "O Day Farm está esperando o jogo voltar pra frente (pra {}).",
+  "Day Farm: the Play click didn't take - clicking again ({}).": "Day Farm: o clique no Play não pegou - clicando de novo ({}).",
+  "Day Farm: still in the game - the menu keys again ({}).": "Day Farm: ainda no jogo - as teclas do menu de novo ({}).",
+  "Day Farm: the menu keys didn't take you out of the game ({} times) - leaving through Roblox's menu.": "Day Farm: as teclas do menu não tiraram você do jogo ({} vezes) - saindo pelo menu do Roblox.",
+  "the game loaded too late (after {} s) - the character was taken back out": "o jogo carregou tarde demais (depois de {} s) - o personagem foi tirado do jogo",
+  "the game didn't load after Play ({} clicks): is the Play button in the right place?": "o jogo não carregou depois do Play ({} cliques): o botão Play está no lugar certo?"
  }
 }

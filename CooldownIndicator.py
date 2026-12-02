@@ -6106,6 +6106,8 @@ SEND_VK["enter"] = 0x0D
 SEND_VK["w"] = 0x57                           # (Block Run)
 SEND_VK["f"] = 0x46
 SEND_VK["shift"] = 0xA0                        # (left Shift: the Shiftlock key)
+SEND_VK["esc"] = 0x1B                          # EMULATE: Day Farm's last resort, Roblox's Leave: Esc, L, Enter
+SEND_VK["l"] = 0x4C
 
 
 MANA_EMPTY_COLORS = ((82, 64, 73), (91, 72, 79), (65, 51, 58), (151, 120, 136), (167, 132, 145), (120, 94, 107))    # the in-game mana bar when nothing fills it
@@ -6762,6 +6764,22 @@ def discord_send_image(url, payload, png, name="screenshot.png", timeout=20):
         return False, f"Couldn't reach Discord: {type(e).__name__}"
 
 
+def bring_game_front():  # EMULATE: Day Farm, when nobody uses the PC: the Roblox window back in front (keys go to the window in front)
+    if not IS_WIN:
+        return False
+    try:
+        h = u32.FindWindowW("WINDOWSCLIENT", None)
+        if not h:
+            return False
+        if u32.IsIconic(h):
+            u32.ShowWindow(h, 9)                               # SW_RESTORE
+        u32.keybd_event(0x12, 0, 0, 0)                         # (an Alt tap: Windows lets a program that just "had input" pick the window in front)
+        u32.keybd_event(0x12, 0, 2, 0)
+        return bool(u32.SetForegroundWindow(h))
+    except Exception:
+        return False
+
+
 def game_window_rect(title="Roblox"):
     """(left, top, width, height) of the game window's client area on the screen, or None when the Roblox game isn't the
     window in front."""
@@ -7108,6 +7126,7 @@ WEBHOOK_MSGS = {"out": ("Ran out of Ingredient!", "go farm more bro im just a to
                 "snap": ("yo gng i trained yo snaps i think go test", "{n} tries brah {n} if u dont get it das on u lol", 0x57F287),
                 "dayfarm": ("dud day farmed in rogue lol", "30 mins past u got a day dud", 0x57F287),
                 "dced": ("yo bro ur internet buns", "u dced bro comeback", 0xED4245),
+                "dfalert": ("Day Farm needs you", "{n}", 0xED4245),  # EMULATE: Day Farm's alerts (n = the message)
                 "test": ("Ye bro im working", "yea man i work ye thanks for installing me to your server i'll take it over now", 0x5865F2)}
 
 
@@ -7455,68 +7474,308 @@ class Seller(Brewer):
                 self.on_stop(self.count, why)
 
 
+def same_picture(a, b, tol=14.0):  # EMULATE: Day Farm: is the screen around the Play button unchanged (still the menu)?
+    try:
+        a, b = np.asarray(a, dtype=np.float32), np.asarray(b, dtype=np.float32)
+        if a.shape != b.shape or a.size == 0:
+            return False
+        return float(np.abs(a - b).mean()) <= tol
+    except Exception:
+        return False
+
+
 class DayFarmer(Brewer):
     """Day Farm: click the Play button, equip the chair and click the screen, wait (110 s), then the Instant Menu keys (\\ Enter \\),
     and again - until it is turned off (or the game window isn't in front any more). Same machinery as the Brewer (every wait can be cut short)."""
 
-    PLAY_TRIES = 3          # EMULATE: Play is clicked again when the game didn't load (a click that didn't take)
-    MENU_TRIES = 3          # EMULATE: the menu keys again when the game is still on screen (it didn't get to the menu)
-    MENU_LOOK = 8.0         # EMULATE: seconds to wait for the HP bar to go away after the menu keys
+    # EMULATE: the safe Day Farm. The danger is the character standing still IN the game (it can die there), so:
+    #  - "in the game" / "at the menu" come from the health bar, confirmed over time (look_fn), never from one look;
+    #  - the game losing the focus pauses (keys can't be sent) instead of stopping: the farming wait keeps counting, and before any
+    #    key / click it waits for the game to come back (bring_game_fn brings it back when nobody uses the PC);
+    #  - leaving the game escalates: the menu keys again and again, then Roblox's own Leave (Esc, L, Enter); it only stops when
+    #    the character is out of the game (or that failed too: then alert_fn rings);
+    #  - Play is only clicked at the menu (in the game it goes to the menu first).
+    PLAY_TRIES = 3          # Play is clicked again when the game didn't load (a click that didn't take)
+    MENU_TRIES = 4          # the menu keys this many times before Roblox's Leave
+    LEAVE_TRIES = 2         # Roblox's Leave (Esc, L, Enter) this many times
+    MENU_LOOK = 10.0        # seconds the bar may take to go away after the menu keys / Leave
+    OUT_HOLD = 2.0          # "at the menu" = the bar gone this long without a break
+    IN_HOLD = 0.5           # "in the game" = the bar there this long
+    GONE_EARLY = 8.0        # the bar gone this long during the farming wait (died / kicked out): the round goes on at once
+    FOCUS_ALERT = 20.0      # waiting this long for the game to come back -> alert
+    IDLE_BRING = 20.0       # nobody touched the PC this long -> the game is brought to the front
+    PLAY_RETRY = 8.0        # Play is clicked again only after this long, and only when the Play button is still there
+    LATE_LOAD = 60.0        # after giving up: watch this long for a late load (then the character is taken out again)
+    STEP = 0.25
 
-    def __init__(self, waits=None, center_fn=None, loaded_fn=None, load_timeout=90.0, in_game_fn=None, cursor_in_game_fn=None, **kw):  # EMULATE
+    def __init__(self, waits=None, center_fn=None, load_timeout=90.0, look_fn=None, cursor_in_game_fn=None, alert_fn=None,
+                 bring_game_fn=None, idle_fn=None, note_fn=None, snap_fn=None, window_fn=None, **kw):
         super().__init__(**kw)
         self.waits = waits or (lambda: (1.0, 0.5, 110.0, 15.0))       # (after Play, after the chair key, the farming wait, after the menu keys)
         self.center_fn = center_fn
-        self.loaded_fn, self.load_timeout = loaded_fn, load_timeout    # EMULATE: loaded_fn(since) = the game is in (HP bar seen since then)
-        self.in_game_fn = in_game_fn                                   # EMULATE: the HP bar is on screen right now (None = don't check)
-        self.cursor_in_game_fn = cursor_in_game_fn                     # EMULATE: the cursor is already on the game window
+        self.load_timeout = load_timeout
+        self.look_fn = look_fn                         # -> (game in front, "game" | "out" | "?")   None = no checks (tests / old behaviour)
+        self.cursor_in_game_fn = cursor_in_game_fn     # the cursor is already on the game window
+        self.alert_fn = alert_fn or (lambda msg: None)  # something is wrong: sound + webhook (once per problem)
+        self.bring_game_fn = bring_game_fn             # puts the game window in front (only used when nobody uses the PC)
+        self.idle_fn = idle_fn                         # seconds since the last key / mouse input of the user
+        self.note_fn = note_fn or (lambda msg: None)   # a line for the log
+        self.snap_fn = snap_fn                         # (x, y) -> a small picture of the screen around that point (None = can't)
+        self.menu_ref = None                           # the menu around Play: the picture before the first Play click that changed the screen
+        self.window_fn = window_fn                     # -> is the Roblox window still there (None = don't know)
+        self.alerted = set()
 
-    def _wait_loaded(self, timeout):  # EMULATE
-        """After Play: wait until the game has loaded (the HP bar is on screen), not a fixed time. False = it didn't."""
-        since, waited = time.time(), 0.0
-        while not self.loaded_fn(since):
-            if waited >= timeout:
-                return False
-            self._wait(0.25)
-            waited += 0.25
-        return True
+    # ---- looking ----
+    def _alive(self):
+        if self._stop.is_set():
+            raise _BrewStop(self.reason or "stopped")
 
-    def _play(self):  # EMULATE
-        """Click Play until the game loads (a click that didn't take, or came while the menu was still loading, is tried again)."""
-        if self.loaded_fn is None:
+    def _nap(self, sec):
+        """A wait that does NOT stop when the game loses the focus (only the user's stop ends it)."""
+        if self._sleep is not None:
+            self._sleep(sec)
+        else:
+            self._stop.wait(max(0.0, sec))
+        self._alive()
+
+    def _look(self):
+        if self.look_fn is None:
+            return True, "?"
+        try:
+            f, st = self.look_fn()
+            return bool(f), st
+        except Exception:
+            return False, "?"
+
+    def _window_check(self):
+        try:
+            gone = self.window_fn is not None and not self.window_fn()
+        except Exception:
+            gone = False
+        if gone:
+            raise _BrewStop("the Roblox window closed - the character is out of the game")
+
+    def _alert(self, key, msg):
+        if key not in self.alerted:
+            self.alerted.add(key)
+            self.note_fn(msg)
+            try:
+                self.alert_fn(msg)
+            except Exception:
+                pass
+
+    def _need_focus(self, why):
+        """Before a key / click: the game must be in front. Waits for it (never stops on its own); when nobody uses the PC the game
+        is brought to the front; after FOCUS_ALERT seconds an alert."""
+        waited, last_bring = 0.0, -1e9
+        while not self.allowed():
+            self._window_check()
+            if waited >= self.FOCUS_ALERT:
+                self._alert("focus", "Day Farm is waiting for the game to be in front again (to %s)." % why)
+            if self.bring_game_fn is not None and waited - last_bring >= 10.0:
+                idle = None
+                try:
+                    idle = self.idle_fn() if self.idle_fn else None
+                except Exception:
+                    idle = None
+                if idle is not None and idle >= self.IDLE_BRING:
+                    last_bring = waited
+                    try:
+                        self.bring_game_fn()
+                    except Exception:
+                        pass
+            self._nap(self.STEP)
+            waited += self.STEP
+        self.alerted.discard("focus")
+
+    def _held(self, want, hold, timeout):
+        """True when the state is `want` for `hold` seconds without a break, within `timeout` seconds of the game being in front
+        (time with the game in the background doesn't count: nothing can be seen then)."""
+        run, seen = 0.0, 0.0
+        while seen < timeout:
+            f, st = self._look()
+            if f:
+                run = run + self.STEP if st == want else 0.0
+                if run >= hold:
+                    return True
+                seen += self.STEP
+            else:
+                run = 0.0
+                self._need_focus("look at the game")
+            self._nap(self.STEP)
+        return False
+
+    def _state(self):
+        """'game' / 'out' right now (a moment to make up its mind; unsure = 'out', the safe guess for the menu)."""
+        for _ in range(int(3.0 / self.STEP)):
+            self._need_focus("look at the game")
+            f, st = self._look()
+            if f and st in ("game", "out"):
+                return st
+            self._nap(self.STEP)
+        return "out"
+
+    # ---- the steps ----
+    def _click_at(self, pt):
+        self._need_focus("click")
+        d = tuple(self.delays())
+        self.move_fn(pt[0], pt[1])
+        self._nap(d[3] if len(d) > 3 else 0.12)          # (the game needs a moment to see the cursor arrive)
+        self._need_focus("click")
+        self.click_fn(False)
+        try:
+            self._nap(d[4] if len(d) > 4 else 0.06)
+        finally:
+            self.click_fn(True)
+
+    def _snap(self):
+        try:
+            return None if self.snap_fn is None else self.snap_fn(self.recipe["play"])
+        except Exception:
+            return None
+
+    def _menu_pic(self):
+        """True = the menu's Play button is there, False = something else is (the game / a death or loading screen), None = can't tell."""
+        if self.menu_ref is None:
+            return None
+        cur = self._snap()
+        return None if cur is None else same_picture(self.menu_ref, cur)
+
+    def _out_for_sure(self, timeout):
+        """At the menu: the health bar gone OUT_HOLD seconds AND (once the menu's picture is known) the Play button there."""
+        t = 0.0
+        while t < timeout:
+            if self._held("out", self.OUT_HOLD, min(timeout - t, self.OUT_HOLD + 1.0)):
+                if self._menu_pic() is not False:
+                    return True
+            t += self.OUT_HOLD + 1.0
+        return False
+
+    def _play(self):
+        """Click Play until the game loads. Only from the menu: Play is never clicked with the character in the game, nor during
+        the loading screen - it is clicked again only while the Play button is still there (the picture around it, taken at the
+        menu right before the click, is unchanged: the click didn't take)."""
+        if self.look_fn is None:
             self._click_at(self.recipe["play"])
             return
-        per = max(10.0, float(self.load_timeout) / self.PLAY_TRIES)
-        for _ in range(self.PLAY_TRIES):
+        if self._state() == "game":
+            return
+        if self._menu_pic() is False:                    # no health bar, but not the menu either (death / loading / a blind look)
+            self.note_fn("Day Farm: this isn't the menu - the menu keys first.")
+            self._to_menu()
+        ref = self._snap()                               # the menu around the Play button
+        for tries in range(1, self.PLAY_TRIES + 1):
+            self._need_focus("click Play")
             self._click_at(self.recipe["play"])
-            if self._wait_loaded(per):
-                return
+            t, still, retry = 0.0, 0.0, False
+            while t < self.load_timeout:
+                if self._held("game", self.IN_HOLD, 1.0):
+                    if self.menu_ref is None and ref is not None:
+                        self.menu_ref = ref                  # (that picture WAS the menu: the click loaded the game)
+                    return
+                t += 1.0
+                if ref is not None and self.menu_ref is None:
+                    cur = self._snap()
+                    if cur is not None and not same_picture(ref, cur):
+                        self.menu_ref = ref                  # (the click changed the screen: that picture WAS the menu)
+                if ref is not None and t >= self.PLAY_RETRY:
+                    cur = self._snap()
+                    still = still + 1.0 if (cur is not None and same_picture(ref, cur)) else 0.0
+                    if still >= 3.0:                     # the Play button is still there: the click didn't take
+                        retry = True
+                        break
+            if not retry:
+                break                                    # (loading took longer than load_timeout: no more clicks)
+            self.note_fn("Day Farm: the Play click didn't take - clicking again (%d)." % (tries + 1))
+        # gave up: keep looking a while - if the game does load late, the character is taken out again
+        if self._held("game", self.IN_HOLD, self.LATE_LOAD):
+            self._alert("play", "Day Farm: the game took too long to load - taking the character back out and stopping.")
+            self._to_menu()
+            raise _BrewStop("the game loaded too late (after %d s) - the character was taken back out" % int(self.load_timeout))
+        if self._menu_pic() is False or (ref is not None and self._snap() is not None and not same_picture(ref, self._snap())):
+            # the Play button is gone but no health bar was seen: maybe IN the game with the bar not recognised - out, to be safe
+            self._alert("play", "Day Farm: no health bar after Play, and the menu is gone - taking the character to the menu and stopping.")
+            self._to_menu()
+            raise _BrewStop("the health bar wasn't recognised after Play - the character was taken to the menu (check Settings > Health bar)")
+        self._alert("play", "Day Farm: the game didn't load after Play.")
         raise _BrewStop("the game didn't load after Play (%d clicks): is the Play button in the right place?" % self.PLAY_TRIES)
 
-    def _to_menu(self):  # EMULATE
-        """The menu keys, and make sure the game really went to the menu (the HP bar goes away); else press them again."""
-        for _ in range(self.MENU_TRIES):
+    def _press(self, keys):
+        self._need_focus("go to the menu")
+        for k in keys:
+            self._alive()
+            self.key_fn(k, False)
+            try:
+                self._nap(0.012)
+            finally:
+                self.key_fn(k, True)
+            self._nap(0.35 if k == "esc" else 0.025)   # (Roblox's menu needs a moment to open)
+
+    def _to_menu(self):
+        """Out of the game, for sure: the menu keys (again and again), then Roblox's Leave. Returns when the bar has been gone
+        OUT_HOLD seconds."""
+        if self.look_fn is None:
             self._ok()
             instant_menu_run(self.key_fn, self.allowed, sleep=self._wait)
-            if self.in_game_fn is None:
+            return
+        for i in range(self.MENU_TRIES):
+            if self._state() == "out" and self._out_for_sure(self.OUT_HOLD + 2.0):
                 return
-            waited = 0.0
-            while waited < self.MENU_LOOK:
-                if not self.in_game_fn():
-                    return
-                self._wait(0.25)
-                waited += 0.25
-        raise _BrewStop("couldn't get to the menu (the menu keys were pressed %d times, the game stayed on screen)" % self.MENU_TRIES)
+            if i:
+                self.note_fn("Day Farm: still in the game - the menu keys again (%d)." % (i + 1))
+            self._press(("\\", "enter", "\\"))
+            if self._out_for_sure(self.MENU_LOOK):
+                return
+        self._alert("menu", "Day Farm: the menu keys didn't take you out of the game (%d times) - leaving through Roblox's menu." % self.MENU_TRIES)
+        for _ in range(self.LEAVE_TRIES):
+            before = self._snap()
+            self._press(("esc", "l", "enter"))
+            t = 0.0
+            while t < self.MENU_LOOK:
+                self._window_check()                     # (Roblox closes the game window when it leaves: that is the stop)
+                if self._held("out", self.OUT_HOLD, self.OUT_HOLD + 1.0):
+                    now = self._snap()
+                    if before is None or now is None or not same_picture(before, now):
+                        raise _BrewStop("left the game through Roblox's menu (the menu keys didn't work) - your character is safe")
+                t += self.OUT_HOLD + 1.0
+        self._alert("stuck", "Day Farm: STILL IN THE GAME - neither the menu keys nor Roblox's Leave worked. Go to the PC!")
+        raise _BrewStop("couldn't get out of the game - go to the PC")
 
-    def _chair_click(self):  # EMULATE
+    def _stay(self, sec):
+        """The farming wait. Counts even with the game in the background (no input needed); ends early when the bar has been gone
+        GONE_EARLY seconds (the character died or was taken out of the game)."""
+        if self.look_fn is None:
+            self._wait(sec)
+            return
+        t, gone = 0.0, 0.0
+        while t < sec:
+            f, st = self._look()
+            gone = gone + self.STEP if (f and st == "out") else 0.0
+            if gone >= self.GONE_EARLY:
+                self.note_fn("Day Farm: the health bar is gone (died / out of the game?) - next round.")
+                return
+            self._nap(self.STEP)
+            t += self.STEP
+
+    def _chair(self):
+        self._need_focus("equip the chair")
+        self.key_fn(self.recipe["chair"], False)
+        try:
+            self._nap(0.012)
+        finally:
+            self.key_fn(self.recipe["chair"], True)
+
+    def _chair_click(self):
         """The click after the chair key. Where the cursor already is when it is on the game: moving it while the game holds the
         mouse (camera) swung the camera around - a "ghost" mouse move."""
+        self._need_focus("click the chair")
         if self.cursor_in_game_fn is not None and self.cursor_in_game_fn():
-            self._ok()
             d = tuple(self.delays())
             self.click_fn(False)
-            self._wait(d[4] if len(d) > 4 else 0.06)
-            self.click_fn(True)
+            try:
+                self._nap(d[4] if len(d) > 4 else 0.06)
+            finally:
+                self.click_fn(True)
             return
         if self.center_fn is not None:                    # ...a click on the screen (the middle of the game window)
             pt = self.center_fn()
@@ -7541,18 +7800,21 @@ class DayFarmer(Brewer):
 
     def _run(self):
         why = "stopped by you"
-        R = self.recipe
         try:
             while True:
                 a, b, c, m = tuple(self.waits())
-                self._play()                                      # 1. the Play button (EMULATE: again until the game loads)
-                self._wait(a)
-                self._tap(R["chair"])                             # 2. the chair...
-                self._wait(b)
-                self._chair_click()                               # ...and a click (EMULATE: no cursor jump on the game)
-                self._wait(c)                                     # 3. wait
-                self._to_menu()                                   # 4. the menu keys (EMULATE: until the menu is really there)
-                self._wait(m)
+                if self.look_fn is not None and self._state() == "game":
+                    self.note_fn("Day Farm: the character is in the game - to the menu first.")
+                    self._to_menu()                           # (never Play with the character in the game)
+                    self._nap(m)
+                self._play()                                      # 1. the Play button (again until the game loads)
+                self._nap(a)
+                self._chair()                                     # 2. the chair...
+                self._nap(b)
+                self._chair_click()                               # ...and a click (no cursor jump on the game)
+                self._stay(c)                                     # 3. the farming wait (the focus may go: it keeps counting)
+                self._to_menu()                                   # 4. out of the game, for sure
+                self._nap(m)
                 self.count += 1
                 if self.on_count:
                     self.on_count(self.count)
@@ -20584,9 +20846,15 @@ class App:
         def center():
             r = game_window_rect(str(self.cfg["settings"].get("game_title", "Roblox")))
             return (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0) if r else None
-        def loaded(since):  # EMULATE: the HP bar seen twice in a row, after the Play click
-            d_ = getattr(self, "_hp_dbg", None) or {}
-            return bool(d_.get("bar")) and d_.get("t", 0.0) > since and getattr(self, "_hp_seen", 0) >= 2
+        def look():  # EMULATE: (game in front, "game" = the health bar is there / "out" = it is gone / "?" = not sure yet)
+            if not self.train_allowed():
+                return False, "?"
+            if getattr(self, "_hp_seen", 0) >= 2:
+                return True, "game"
+            if getattr(self, "_hp_gone", 0) >= 4:
+                return True, "out"
+            return True, "?"
+
         def cursor_on_game():  # EMULATE: the cursor is on the game window already (fullscreen: always)
             r = game_window_rect(str(self.cfg["settings"].get("game_title", "Roblox")))
             try:                                         # (Windows directly: this runs in the Day Farm thread, not Tk's)
@@ -20596,17 +20864,41 @@ class App:
             except Exception:
                 return False
             return bool(r) and r[0] <= cx < r[0] + r[2] and r[1] <= cy < r[1] + r[3]
+
         self.dayfarmer = DayFarmer(waits=waits, center_fn=center, allowed=self.train_allowed, move_fn=lambda x, y: move_cursor(x, y, False),
-                                   loaded_fn=loaded, load_timeout=float(self.cfg["settings"].get("dayfarm_load_timeout", 90.0)),  # EMULATE
-                                   in_game_fn=lambda: getattr(self, "_hp_seen", 0) >= 1, cursor_in_game_fn=cursor_on_game,  # EMULATE
+                                   load_timeout=float(self.cfg["settings"].get("dayfarm_load_timeout", 90.0)),  # EMULATE
+                                   look_fn=look, cursor_in_game_fn=cursor_on_game, alert_fn=self.dayfarm_alert,  # EMULATE
+                                   bring_game_fn=bring_game_front, idle_fn=emulate_falas.ocioso_seg,  # EMULATE
+                                   note_fn=lambda m: self.q.put(("msg", m)),  # EMULATE
+                                   window_fn=lambda: bool(u32.FindWindowW("WINDOWSCLIENT", None)),  # EMULATE
+                                   snap_fn=lambda pt: self._grab_rgb({"left": int(pt[0]) - 60, "top": int(pt[1]) - 20, "width": 120, "height": 40}).copy(),  # EMULATE
                                    delays=lambda: (0.15, 0.25, 1.5, 0.05, 0.06),
                                    on_stop=lambda n, why: self.q.put(("df_stopped", n, why)))
         self._df_ingame, self._df_last = 0.0, None                  # (the in-game time for the webhook starts at 0)
         self.dayfarmer.start(d)
         self.say(f"Day Farm started. Press {self.key_name('dayfarm')} to stop.", "Day Farm on")
 
+    def dayfarm_alert(self, msg):  # EMULATE: something is wrong with Day Farm: a sound, the message and the webhook (with the game)
+        try:
+            import winsound
+            for _ in range(3):
+                winsound.MessageBeep(0x30)                     # (MB_ICONEXCLAMATION)
+                time.sleep(0.35)
+        except Exception:
+            pass
+        try:
+            png = None
+            rect = game_window_rect(str(self.cfg["settings"].get("game_title", "Roblox")))
+            if rect is not None:
+                png = screenshot_png(rect)
+            self.hook_post("dayfarm_webhook", "dfalert", n=msg, png=png, name="Day Farm")
+        except Exception as ex:
+            print(f"Day Farm alert webhook: {ex}")
+
     def on_df_stopped(self, n, why):
         self.dayfarm_refresh()
+        if why not in ("stopped by you", "closed"):  # EMULATE: it stopped on its own: tell the player (sound + webhook)
+            threading.Thread(target=self.dayfarm_alert, args=(f"Day Farm stopped: {why}",), daemon=True).start()
         self.say(f"Day Farm stopped ({why}) - {n} round{'' if n == 1 else 's'} done.", "Day Farm stopped")
 
     # ---------- Extras > Other Stuff > Checklist ----------
