@@ -12,3 +12,4 @@ house_relay.json
 upstream_diff.txt
 .pytest_cache/
 nuitka-crash-report.xml
+splash.png

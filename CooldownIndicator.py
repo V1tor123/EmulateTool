@@ -244,6 +244,7 @@ DEFAULT_SETTINGS = {
     "mana_dash_cd": 5.2,     # every blue coin
     "auto_bard": False,      # EMULATE: Auto Bard (OFF by default: the game's moderation no longer allows it)
     "bard_offset_ms": -12.0, # EMULATE: Auto Bard click timing: negative = a bit before the ring closes
+    "meme_in_game": True,    # EMULATE: the Navaran says something on the game screen now and then (clicks go through)
     "mana_coin_color": "",   # EMULATE: the ring colour of the Mana Dash coins ("" = the game's blue), e.g. "#000000"
     "dj_cd": 4.1,            # Whisperer's Double Jump cooldown
     "dj_window": 0.5,        # two Space presses this close together = a double jump
@@ -18077,6 +18078,13 @@ class App:
             self.mascot.show(x, y)
         elif self.mascot.shown:
             self.mascot.hide()
+        if getattr(self, "game_bubble", None) is None:  # EMULATE: ... and while you play, on the game screen
+            self.game_bubble = emulate_ui.GameBubble(self.root, (PARCH, BROWN, GREYT), self.fs, ui_img)
+        try:
+            _gr = self._cl_client(time.time()) if self.game_focused() else None
+        except Exception:
+            _gr = None
+        self.game_bubble.tick(time.time(), bool(self.cfg["settings"].get("meme_in_game", True)), bool(_gr), _gr, self.cfg.get("active", ""))
         if getattr(self, "mascot_bubble", None) is None:  # EMULATE: the little Navaran talks now and then
             self.mascot_bubble = emulate_ui.MascotBubble(self.root, (PARCH, BROWN, GREYT), self.fs)
         self.mascot_bubble.tick(time.time(), self.mascot.shown, self.mascot.pos, self.mascot.size, self.cfg.get("active", ""))
@@ -21604,6 +21612,7 @@ class App:
         self.entry_row(inner, "Cast Run: seconds the same spell can't be clicked again after a Cast Run (0 = no lock)", "cast_run_lock", float, w=56, h=24, wrap=230)
         self.entry_row(inner, "Game window title contains", "game_title", str, w=100, h=24, wrap=150)
         self.check_row(inner, "Show the little Navaran while this window is hidden and the game isn't in front", "mascot_on", wrap=230)  # EMULATE
+        self.check_row(inner, "The Navaran talks on the game screen now and then (clicks go through)", "meme_in_game", wrap=230)  # EMULATE
         for text, key, cast in (("Click grace near the end (sec)", "grace", float),
                                 ("Red box strength (0.1 - 1)", "opacity", float),
                                 ("Show tenths under (sec, 0 = off)", "tenths_under", float),
@@ -22861,6 +22870,7 @@ class App:
         os._exit(0)
 
     def run(self):
+        self.root.after(300, emulate_ui.close_splash)  # EMULATE: the exe's loading screen goes away once the window is up
         try:
             self.root.mainloop()
         finally:

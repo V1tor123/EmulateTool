@@ -5,7 +5,9 @@
 - first_window_height(): the window fits the person's screen the first time it opens
 - MacroEditor: edit a macro step by step (list of steps: key / wait / click / autoclick)
 """
+import os
 import random
+import tempfile
 import tkinter as tk
 
 import emulate_theme
@@ -509,3 +511,118 @@ def dashed_line(parent, bg, color, width=280):
 
 HEADER = {"title": (193, 30), "head": (82, 122), "bubble": (130, 92, 352, 152), "caption": (241, 122, 206),
           "hide": (330, 18), "close": (350, 18)}
+
+
+# ---------- the loading screen while the exe opens (Nuitka shows it while it unpacks) ----------
+def make_splash(path, w=360, h=200):
+    """The splash picture: a pixel-art box with the Navaran, EMULATE TOOL and Loading..."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("RGB", (w, h), (240, 240, 240))
+    d = ImageDraw.Draw(im)
+    c = 12
+    pts = [(c, 0), (w - 1 - c, 0), (w - 1, c), (w - 1, h - 1 - c), (w - 1 - c, h - 1), (c, h - 1), (0, h - 1 - c), (0, c)]
+    d.line(pts + [pts[0]], fill=(110, 110, 110), width=4)
+    head = emulate_theme.head_image(80)
+    im.paste(head, (28, (h - 80) // 2 - 10), head)
+
+    def font(px):
+        for name in ("consolab.ttf", "consola.ttf", "courbd.ttf", "arialbd.ttf"):
+            try:
+                return ImageFont.truetype(name, px)
+            except Exception:
+                pass
+        return ImageFont.load_default()
+    d.text((128, 62), "EMULATE TOOL", fill=(60, 60, 60), font=font(24))
+    d.text((128, 100), "Loading...", fill=(105, 105, 105), font=font(16))
+    for i in range(10):                                    # a row of pixel blocks
+        x0 = 128 + i * 20
+        d.rectangle((x0, 134, x0 + 14, 146), fill=(60, 60, 60) if i < 6 else (200, 200, 200))
+    im.save(path)
+    return path
+
+
+def close_splash():
+    """Tell the exe's loading screen to go away (Nuitka: delete its feedback file). True when there was one."""
+    parent = os.environ.get("NUITKA_ONEFILE_PARENT")
+    if not parent:
+        return False
+    try:
+        f = os.path.join(tempfile.gettempdir(), "onefile_%d_splash_feedback.tmp" % int(parent))
+    except ValueError:
+        return False
+    if os.path.exists(f):
+        try:
+            os.unlink(f)
+            return True
+        except OSError:
+            return False
+    return False
+
+
+# ---------- the Navaran talks while you play: a small bubble on the game, clicks go through it ----------
+GAME_MEME_EVERY = (60.0, 150.0)
+
+
+def game_bubble_xy(rect, bw, bh):
+    """Where the bubble goes: the right side of the game window, a bit below the middle (away from the hotbar)."""
+    L, T, W, H = rect
+    return int(L + W - bw - 20), int(T + H * 0.62)
+
+
+class GameBubble:
+    def __init__(self, root, colors, font, ui_img):
+        self.root, (self.page, self.text, self.line), self.font = root, colors, font
+        self.face = ui_img(emulate_theme.head_image(32))
+        self.win, self.next, self.until = None, 0.0, 0.0
+
+    def tick(self, now, on, playing, rect, profile=""):
+        if not (on and playing) or rect is None:
+            self.hide()
+            if not on:
+                self.next = 0.0
+            return
+        if not self.next:
+            self.next = now + random.uniform(*GAME_MEME_EVERY)
+        if self.win is not None and now >= self.until:
+            self.hide()
+        if now >= self.next:
+            self.next = now + random.uniform(*GAME_MEME_EVERY)
+            self.say(pick_line(profile), rect, now)
+
+    def say(self, text, rect, now):
+        self.hide()
+        w = self.win = tk.Toplevel(self.root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.configure(bg=self.line)
+        body = tk.Frame(w, bg=self.page)
+        body.pack(padx=2, pady=2)
+        tk.Label(body, image=self.face, bg=self.page, bd=0).pack(side="left", padx=(6, 2), pady=6)
+        tk.Label(body, text=text, font=self.font, bg=self.page, fg=self.text, wraplength=240, justify="left",
+                 padx=6, pady=6).pack(side="left")
+        chamfer(w, self.line, 3)
+        w.update_idletasks()
+        x, y = game_bubble_xy(rect, w.winfo_reqwidth(), w.winfo_reqheight())
+        w.geometry(f"+{x}+{y}")
+        click_through(w)
+        self.until = now + MEME_SHOW
+
+    def hide(self):
+        if self.win is not None:
+            try:
+                self.win.destroy()
+            except Exception:
+                pass
+            self.win = None
+
+
+def click_through(win):
+    """The mouse goes through the window to the game, and the window never takes the focus from it (Windows)."""
+    try:
+        import ctypes
+        u32 = ctypes.windll.user32
+        hwnd = u32.GetParent(win.winfo_id()) or win.winfo_id()
+        ex = u32.GetWindowLongW(hwnd, -20)
+        u32.SetWindowLongW(hwnd, -20, ex | 0x80000 | 0x20 | 0x08000000 | 0x80)   # layered, transparent, no-activate, tool window
+    except Exception:
+        pass
