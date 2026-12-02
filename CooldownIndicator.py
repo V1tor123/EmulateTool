@@ -359,7 +359,8 @@ DEFAULT_SETTINGS = {
     "brew_hold_ms": 5.0,    # ... how long each click is held down
     "brew_webhook": "",       # ... Discord webhook link: Alchemy/Smith posts "Ran out of Ingredient!" / "Made x Potion/Weapons!" there
     "key_dayfarm": "f5",       # Day Farm on / off (Extras > Automation > Day Farm)
-    "dayfarm_play_wait": 1.0,  # Day Farm: seconds after the Play button before the chair is equipped
+    "dayfarm_play_wait": 1.0,  # Day Farm: seconds after the game has LOADED (the HP bar is on screen) before the chair is equipped
+    "dayfarm_load_timeout": 90.0,  # EMULATE: Day Farm: the longest wait for the game to load after Play (then it stops)
     "dayfarm_chair_wait": 0.5, # ... seconds after the chair key before the click
     "dayfarm_wait": 110.0,     # ... seconds it waits before going back to the menu
     "dayfarm_menu_wait": 15.0,  # ... seconds after \\ Enter \\ before it presses Play again
@@ -7411,10 +7412,22 @@ class DayFarmer(Brewer):
     """Day Farm: click the Play button, equip the chair and click the screen, wait (110 s), then the Instant Menu keys (\\ Enter \\),
     and again - until it is turned off (or the game window isn't in front any more). Same machinery as the Brewer (every wait can be cut short)."""
 
-    def __init__(self, waits=None, center_fn=None, **kw):
+    def __init__(self, waits=None, center_fn=None, loaded_fn=None, load_timeout=90.0, **kw):  # EMULATE: loaded_fn, load_timeout
         super().__init__(**kw)
         self.waits = waits or (lambda: (1.0, 0.5, 110.0, 15.0))       # (after Play, after the chair key, the farming wait, after the menu keys)
         self.center_fn = center_fn
+        self.loaded_fn, self.load_timeout = loaded_fn, load_timeout    # EMULATE: loaded_fn(since) = the game is in (HP bar seen since then)
+
+    def _wait_loaded(self):  # EMULATE
+        """After Play: wait until the game has loaded (the HP bar is on screen), not a fixed time - loading takes as long as it takes."""
+        if self.loaded_fn is None:
+            return
+        since, waited = time.time(), 0.0
+        while not self.loaded_fn(since):
+            if waited >= self.load_timeout:
+                raise _BrewStop("the game didn't load after Play (%d s): is the Play button in the right place?" % self.load_timeout)
+            self._wait(0.25)
+            waited += 0.25
 
     def start(self, recipe):
         if self.running:
@@ -7439,6 +7452,7 @@ class DayFarmer(Brewer):
             while True:
                 a, b, c, m = tuple(self.waits())
                 self._click_at(R["play"])                         # 1. the Play button
+                self._wait_loaded()                               # EMULATE: ...until the game has loaded
                 self._wait(a)
                 self._tap(R["chair"])                             # 2. the chair...
                 self._wait(b)
@@ -19442,7 +19456,8 @@ class App:
                       "is the = slot: just press the key you use.", font=self.fs, fg=DIM, justify="left",
                    wraplength=PAGE_W - 40).pack(fill="x", padx=8, pady=(2, 2))
         self.label(p, "Timing (the defaults are fine for most):", font=self.fs, fg=DIM).pack(fill="x", padx=8, pady=(8, 0))
-        self.entry_row(p, "Wait after Play (s)", "dayfarm_play_wait", float, w=64, h=22, wrap=190)
+        self.entry_row(p, "Wait after the game loaded (s)", "dayfarm_play_wait", float, w=64, h=22, wrap=190)  # EMULATE
+        self.entry_row(p, "Max wait for the game to load (s)", "dayfarm_load_timeout", float, w=64, h=22, wrap=190)  # EMULATE
         self.entry_row(p, "Wait after the chair key (s)", "dayfarm_chair_wait", float, w=64, h=22, wrap=190)
         self.entry_row(p, "Wait before going back to the menu (s)", "dayfarm_wait", float, w=64, h=22, wrap=190)
         self.entry_row(p, "Wait after the menu keys (s)", "dayfarm_menu_wait", float, w=64, h=22, wrap=190)
@@ -19679,7 +19694,11 @@ class App:
         def center():
             r = game_window_rect(str(self.cfg["settings"].get("game_title", "Roblox")))
             return (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0) if r else None
+        def loaded(since):  # EMULATE: the HP bar seen twice in a row, after the Play click
+            d_ = getattr(self, "_hp_dbg", None) or {}
+            return bool(d_.get("bar")) and d_.get("t", 0.0) > since and getattr(self, "_hp_seen", 0) >= 2
         self.dayfarmer = DayFarmer(waits=waits, center_fn=center, allowed=self.train_allowed, move_fn=lambda x, y: move_cursor(x, y, False),
+                                   loaded_fn=loaded, load_timeout=float(self.cfg["settings"].get("dayfarm_load_timeout", 90.0)),  # EMULATE
                                    delays=lambda: (0.15, 0.25, 1.5, 0.05, 0.06),
                                    on_stop=lambda n, why: self.q.put(("df_stopped", n, why)))
         self._df_ingame, self._df_last = 0.0, None                  # (the in-game time for the webhook starts at 0)
