@@ -1,4 +1,4 @@
-"""Emulate Tool: the pixel-art look on top of the RLAT interface (SPIKE - a first try to see how it looks).
+"""Emulate Tool: the pixel-art look on top of the RLAT interface (the P3 design: cut corners, a living Navaran).
 
 - chamfer(): cut corners on boxes and buttons (classic pixel art)
 - the banner Navaran is alive: blinks now and then, sleeps while the game isn't in front, talks in a speech bubble

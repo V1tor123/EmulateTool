@@ -13290,7 +13290,7 @@ class App:
         self.family = emulate_ui.FONT  # EMULATE: monospace bold, like the mockup
         px = UI_FONT_PX
         self.f = (self.family, -(px - 1), "bold")   # EMULATE: 1 px smaller (Consolas bold is wider)
-        self.fs = (self.family, -(px - 2), "bold")
+        self.fs = (self.family, -(px - 1))          # EMULATE: the small text (hints): 11 px, not bold - readable
         self.fm = tkfont.Font(root=r, family=self.family, size=-(px - 1), weight="bold")
         self.num_family = self.family if (self.has_font or not IS_WIN) else "Segoe UI"       # the numbers on the screen: Manufaktur too (a clear bold system font only when it isn't found)
 
