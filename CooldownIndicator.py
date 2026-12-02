@@ -247,6 +247,7 @@ DEFAULT_SETTINGS = {
     "meme_in_game": True,    # EMULATE: the Navaran says something on the game screen now and then (clicks go through)
     "memes_on": True,        # EMULATE: off = the Navaran never says a line (banner, little Navaran, game screen)
     "meme_pos": None,        # EMULATE: [fx, fy] where the in-game bubble goes on the game window (None = right side)
+    "idioma": "pt",          # EMULATE: the tool's language: "pt" (Português) or "en" (English, the original texts)
     "falas_personalidade": "navaran",  # EMULATE: the Navaran's personality (a key of emulate_falas.json)
     "falas_min": 90.0,       # EMULATE: a random line every falas_min..falas_max seconds
     "falas_max": 240.0,
@@ -14025,6 +14026,9 @@ class App:
         self.fm = tkfont.Font(root=r, family=self.family, size=-(px - 1), weight="bold")
         self.num_family = self.family if (self.has_font or not IS_WIN) else "Segoe UI"       # the numbers on the screen: Manufaktur too (a clear bold system font only when it isn't found)
 
+        emulate_i18n.definir(self.cfg["settings"].get("idioma", "pt"))  # EMULATE: Português / English (Settings)
+        self.falas = emulate_falas.Falas(emulate_falas.carregar(APP_DIR))  # EMULATE: what the Navaran says, and when
+        self.falas_obs = emulate_falas.Observador()                         # (before the UI: Settings shows the personality)
         self.build_ui()
 
         for action, _ in HOTKEY_ACTIONS:
@@ -14061,8 +14065,6 @@ class App:
         self.check_ov = ChecklistOverlay(r, self.append_log)          # the checklist right of the mana bar
         self.gate_ov = GateOverlay(r, self.append_log)                # the Gate shortcut boxes (right click with a Gate spell)
         self.mascot = Mascot(r, self.mascot_pop, self.mascot_moved)
-        self.falas = emulate_falas.Falas(emulate_falas.carregar(APP_DIR))  # EMULATE: what the Navaran says, and when
-        self.falas_obs = emulate_falas.Observador()
         try:  # EMULATE: the Navaran's speech bubbles, made ONCE now (the tool is in front): a new window per line took the focus from Roblox
             self.game_bubble = emulate_ui.GameBubble(r, (PARCH, BROWN, GREYT), self.fs, ui_img)
             self.mascot_bubble = emulate_ui.MascotBubble(r, (PARCH, BROWN, GREYT), self.fs)
@@ -18228,14 +18230,24 @@ class App:
             pass
         self.navaran_testar()
 
+    def idioma_label(self):  # EMULATE
+        return "Language: Português" if emulate_i18n.idioma() == "pt" else "Language: English"
+
+    def idioma_next(self):  # EMULATE: Settings > Language: Português <-> English, the window is rebuilt at once
+        novo = "en" if emulate_i18n.idioma() == "pt" else "pt"
+        self.cfg["settings"]["idioma"] = novo
+        save_cfg(self.cfg)
+        emulate_i18n.definir(novo)
+        self.root.after(1, lambda: self.apply_scale(UI_SC[0]))
+
     def falas_pers_label(self):
-        return "Personalidade: " + dict(self.falas.personalidades()).get(self.falas_pers(), self.falas_pers())
+        return "Personality: " + dict(self.falas.personalidades()).get(self.falas_pers(), self.falas_pers())
 
     def place_meme_bubble(self):  # EMULATE: Settings > "Posicionar balão" - drag a sample bubble on the game
         def done(pos):
             self.cfg["settings"]["meme_pos"] = [pos[0], pos[1]]
             save_cfg(self.cfg)
-            self.say("Balão das falas posicionado.")
+            self.say("Navaran speech bubble placed.")
         try:
             face = getattr(getattr(self, "game_bubble", None), "face", None)
             emulate_ui.BubblePlacer(self.root, (PARCH, BROWN, GREYT), self.fs, face, self._cl_client(time.time()),
@@ -18246,7 +18258,7 @@ class App:
     def reset_meme_bubble(self):  # EMULATE
         self.cfg["settings"]["meme_pos"] = None
         save_cfg(self.cfg)
-        self.say("Balão das falas de volta ao lugar padrão.")
+        self.say("Navaran speech bubble back to its default place.")
 
     def mascot_pop(self):
         """Clicked: the macro window comes back and the Scroom goes away."""
@@ -21781,20 +21793,23 @@ class App:
         self.entry_row(inner, "Cast Run: seconds the same spell can't be clicked again after a Cast Run (0 = no lock)", "cast_run_lock", float, w=56, h=24, wrap=230)
         self.entry_row(inner, "Game window title contains", "game_title", str, w=100, h=24, wrap=150)
         self.check_row(inner, "Show the little Navaran while this window is hidden and the game isn't in front", "mascot_on", wrap=230)  # EMULATE
-        self.check_row(inner, "Falas do Navaran (desligue se alguma automação perder o foco do jogo)", "memes_on", wrap=230)  # EMULATE
-        self.check_row(inner, "Falas também em cima do jogo (o clique passa direto)", "meme_in_game", wrap=230)  # EMULATE
+        row = tk.Frame(inner, bg=PARCH)  # EMULATE: the tool's language (the whole window is rebuilt in it, no restart)
+        row.pack(fill="x", padx=8, pady=(4, 4))
+        PixBtn(row, self.idioma_label(), self.idioma_next, self.f, 196, 24).pack(side="left")
+        self.check_row(inner, "Navaran lines (turn off if an automation loses the game's focus)", "memes_on", wrap=230)  # EMULATE
+        self.check_row(inner, "Lines on top of the game too (clicks go through)", "meme_in_game", wrap=230)  # EMULATE
         row = tk.Frame(inner, bg=PARCH)  # EMULATE: the Navaran's personality + try a line
         row.pack(fill="x", padx=8, pady=(4, 2))
         self.btn_falas_pers = PixBtn(row, self.falas_pers_label(), self.falas_next_pers, self.f, 196, 24)
         self.btn_falas_pers.pack(side="left")
-        PixBtn(row, "Testar fala", self.navaran_testar, self.f, 100, 24).pack(side="left", padx=(6, 0))
-        self.entry_row(inner, "Falas sozinhas: no mínimo a cada (segundos)", "falas_min", float, w=56, h=24, wrap=230)  # EMULATE
-        self.entry_row(inner, "Falas sozinhas: no máximo a cada (segundos)", "falas_max", float, w=56, h=24, wrap=230)  # EMULATE
-        self.entry_row(inner, "Cooldown: segundos entre duas falas quaisquer", "falas_cooldown", float, w=56, h=24, wrap=230)  # EMULATE
+        PixBtn(row, "Try a line", self.navaran_testar, self.f, 100, 24).pack(side="left", padx=(6, 0))
+        self.entry_row(inner, "Lines on their own: at least every (seconds)", "falas_min", float, w=56, h=24, wrap=230)  # EMULATE
+        self.entry_row(inner, "Lines on their own: at most every (seconds)", "falas_max", float, w=56, h=24, wrap=230)  # EMULATE
+        self.entry_row(inner, "Cooldown: seconds between any two lines", "falas_cooldown", float, w=56, h=24, wrap=230)  # EMULATE
         row = tk.Frame(inner, bg=PARCH)  # EMULATE: where the in-game bubble goes
         row.pack(fill="x", padx=8, pady=(4, 2))
-        PixBtn(row, "Posicionar balão", self.place_meme_bubble, self.f, 136, 24).pack(side="left")
-        PixBtn(row, "Posição padrão", self.reset_meme_bubble, self.f, 124, 24).pack(side="left", padx=(6, 0))
+        PixBtn(row, "Place bubble", self.place_meme_bubble, self.f, 136, 24).pack(side="left")
+        PixBtn(row, "Default place", self.reset_meme_bubble, self.f, 124, 24).pack(side="left", padx=(6, 0))
         for text, key, cast in (("Click grace near the end (sec)", "grace", float),
                                 ("Red box strength (0.1 - 1)", "opacity", float),
                                 ("Show tenths under (sec, 0 = off)", "tenths_under", float),

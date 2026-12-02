@@ -142,3 +142,11 @@ def test_tool_messages_to_situations():
 def test_build_puts_the_lines_in_the_exe():
     bat = open(os.path.join(ROOT, "build_exe.bat"), encoding="utf-8").read()
     assert "--include-data-files=emulate_falas.json=emulate_falas.json" in bat
+
+
+def test_lines_exist_before_the_ui_is_built():
+    """Settings shows the personality: App.falas must exist before build_ui() (1.0.0 crashed on start without it)."""
+    import os
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "CooldownIndicator.py"), encoding="utf-8").read()
+    init = src[src.index("    def __init__(self):\n        self.cfg = load_cfg()"):]
+    assert init.index("self.falas = emulate_falas.Falas(") < init.index("        self.build_ui()\n")

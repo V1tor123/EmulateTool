@@ -16,7 +16,19 @@ import re
 _FIX, _TPL, _CACHE = {}, [], {}
 ABAS = {"Main": "Início", "Mana Overlay": "Mana", "Extras": "Extras", "Settings": "Config.", "Credit": "Créditos"}
 MIN_PX = 8                   # a button's text never gets smaller than this to fit
-_ON = [True]
+_ON = [True]                 # False = English (the original texts, nothing translated)
+IDIOMAS = ("pt", "en")
+
+
+def definir(lang):
+    """Settings > Language: "pt" translates, "en" shows the texts as they are in the code (English)."""
+    _ON[0] = str(lang or "pt").lower() != "en"
+    _CACHE.clear()
+    _FONTS.clear()
+
+
+def idioma():
+    return "pt" if _ON[0] else "en"
 
 
 def carregar(path=None):
@@ -47,6 +59,10 @@ def tr(text):
     if hit is not None:
         return hit
     out = _FIX.get(text)
+    if out is None and "\n" in text:                     # a text of several lines / paragraphs: each line on its own
+        lines = [tr(ln) for ln in text.split("\n")]
+        if lines != text.split("\n"):
+            out = "\n".join(lines)
     if out is None and " | " in text:                     # "Armed: Dagger | Running: X": every piece on its own
         out = " | ".join(tr(p) for p in text.split(" | "))
     if out is None:
@@ -70,7 +86,7 @@ def tr(text):
 
 def tr_aba(text):
     """A tab's name: short, so all five fit on the strip."""
-    return ABAS.get(text, tr(text))
+    return ABAS.get(text, tr(text)) if _ON[0] else text
 
 
 # ---------- a button's text gets smaller (never cut) when the Portuguese is longer ----------

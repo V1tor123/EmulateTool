@@ -642,7 +642,7 @@ class BubblePlacer:
             f = tk.Label(body, image=face, bg=page, bd=0)
             f.pack(side="left", padx=(6, 2), pady=6)
             parts.append(f)
-        lab = tk.Label(body, text="As falas aparecem aqui.\nArraste o balão. Clique duas vezes pra salvar\n(Esc ou botão direito cancela).",
+        lab = tk.Label(body, text="The lines show up here.\nDrag the bubble. Double-click to save\n(Esc or right-click cancels).",
                        font=font, bg=page, fg=text, justify="left", padx=6, pady=6, cursor="fleur")
         lab.pack(side="left")
         parts.append(lab)

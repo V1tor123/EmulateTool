@@ -48,7 +48,7 @@ KEEP = {  # names of the game / of features / words players use as they are
     "Alchemy/Smith", "Appraise Sell", "Cadence", "Day Farm", "Desendra", "Dragon Sage / Faceless Dashes", "Dzin", "EMULATE TOOL",
     "Emulate Tool", "Fischeran", "Gank Ping", "Gate", "Hotbar", "Instant Menu", "KDA", "Lapidarist", "MACRO", "Macros", "Move",
     "Snap", "Snap Training", "Webhook", "Whisperer", "Wipe", "Wraith Knight", "PB cooldown", "Discord webhook", "AUTOCLICK ms",
-    "3.Moves", "5.Snap spells", "6.Status", "Weapons", "Segoe UI", "Extras",
+    "3.Moves", "5.Snap spells", "6.Status", "Weapons", "Segoe UI", "Extras", "Box",  # (Box: a 24 px column)
     # our own texts, Portuguese already
     "Cooldown: segundos entre duas falas quaisquer", "Falas sozinhas: no máximo a cada (segundos)", "Testar fala",
 }
@@ -123,3 +123,29 @@ def test_on_screen_through_tkinter():
 def test_build_puts_the_dictionary_in_the_exe():
     bat = open(os.path.join(ROOT, "build_exe.bat"), encoding="utf-8").read()
     assert "--include-data-files=emulate_i18n_pt.json=emulate_i18n_pt.json" in bat
+
+
+def test_english_shows_the_original_texts():
+    try:
+        I.definir("en")
+        assert I.idioma() == "en"
+        assert I.tr("Settings") == "Settings" and I.tr("Armed: Dagger") == "Armed: Dagger"
+        assert I.tr_aba("Main") == "Main"
+        I.definir("pt")
+        assert I.tr("Settings") == "Configurações" and I.tr_aba("Main") == "Início"
+    finally:
+        I.definir("pt")
+
+
+def test_a_text_of_several_lines_is_translated_line_by_line():
+    assert I.tr("How to set this up\n\n4. Press Start/Stop") == "Como configurar\n\n4. Aperte Ligar/Parar"
+    assert I.tr("first slot 54x53 at (537, 1014), step 72px\nSlots seen on the screen: none found  (10 looks/s, last 0.1s ago)") == \
+        "primeiro slot 54x53 em (537, 1014), passo 72px\nSlots vistos na tela: nenhum  (10 olhadas/s, última há 0.1s)"
+    assert I.tr("Lannis\nDagger") == "Lannis\nDagger"
+
+
+def test_our_own_texts_are_english_in_the_code():
+    """English mode = the whole tool in English: no Portuguese literal in the code the UI shows (the Navaran's lines are JSON)."""
+    d = _extracted()
+    pt = [s for s in d["fixed"] + d["templates"] if re.search(r"[ãçéêíóõúâáà]", s)]
+    assert pt == [], pt
