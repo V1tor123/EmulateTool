@@ -18,4 +18,4 @@ def test_window_title():
 
 def test_banner_uses_head():
     assert "emulate_theme.head_image(" in SRC
-    assert "cv.create_image(193, 94, image=self.img_head" in SRC
+    assert "cv.create_image(*_H[\"head\"], image=self.img_head" in SRC

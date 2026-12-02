@@ -1,0 +1,293 @@
+"""Emulate Tool: the pixel-art look on top of the RLAT interface (the P3 design: cut corners, a living Navaran).
+
+- chamfer(): cut corners on boxes and buttons (classic pixel art)
+- the banner Navaran is alive: blinks now and then, sleeps while the game isn't in front, talks in a speech bubble
+- first_window_height(): the window fits the person's screen the first time it opens
+- MacroEditor: edit a macro step by step (list of steps: key / wait / click / autoclick)
+"""
+import random
+import tkinter as tk
+
+import emulate_theme
+import macro_engine
+
+
+# ---------- cut corners ----------
+def chamfer(widget, bg, n=3):
+    """Cover the 4 corners of a widget with n x n squares of the colour behind it: a pixel-art box with cut corners."""
+    for relx, rely, ax, ay in ((0, 0, 0, 0), (1, 0, -n, 0), (0, 1, 0, -n), (1, 1, -n, -n)):
+        tk.Frame(widget, bg=bg, width=n, height=n, bd=0, highlightthickness=0).place(relx=relx, rely=rely, x=ax, y=ay)
+
+
+def parent_bg(widget, default):
+    try:
+        return widget.cget("bg")
+    except Exception:
+        return default
+
+
+# ---------- the banner: a living Navaran ----------
+class Banner:
+    def __init__(self, app, cv, ui_img, head_item, caption_item, colors):
+        self.app, self.cv, self.head_item, self.caption_item = app, cv, head_item, caption_item
+        self.faces = {m: ui_img(emulate_theme.head_image(74, m)) for m in ("open", "blink", "sleep")}
+        self.mood, self.blink_until = "open", 0.0
+        self.next_blink = 0.0
+        line, fill = colors
+        # the speech bubble next to the face (cut corners, a little tail pointing at the face)
+        x0, y0, x1, y1 = HEADER["bubble"]
+        c, my = 6, (HEADER["bubble"][1] + HEADER["bubble"][3]) // 2
+        pts = [x0 + c, y0, x1 - c, y0, x1, y0 + c, x1, y1 - c, x1 - c, y1, x0 + c, y1, x0, y1 - c, x0, my + 7, x0 - 9, my,
+               x0, my - 7, x0, y0 + c]
+        self.bubble = cv.create_polygon(pts, fill=fill, outline=line, width=2, tags=("banner",))
+        cv.tag_lower(self.bubble, caption_item)
+        cv.itemconfigure(head_item, image=self.faces["open"])
+
+    def caption(self, cap):
+        """The caption the tool wants to show -> what the Navaran says."""
+        if self.mood == "sleep" and cap == "Tracking":
+            return "Zzz... (game not in front)"
+        return cap
+
+    def tick(self, now):
+        try:
+            awake = bool(self.app.game_focused())
+        except Exception:
+            awake = True
+        if not self.next_blink:
+            self.next_blink = now + random.uniform(2.5, 6.0)
+        if awake and now >= self.next_blink:
+            self.blink_until, self.next_blink = now + 0.14, now + random.uniform(2.5, 6.0)
+        mood = "sleep" if not awake else ("blink" if now < self.blink_until else "open")
+        if mood != self.mood:
+            self.mood = mood
+            self.cv.itemconfigure(self.head_item, image=self.faces[mood])
+
+
+# ---------- the window fits the screen ----------
+def first_window_height(screen_h, min_h, scale=1.0, frac=0.70):
+    """The height (in unscaled units) of a window that never had its size set: ~70 % of the screen's height."""
+    return max(int(min_h), int(round(screen_h * frac / float(scale or 1.0))))
+
+
+# ---------- macro editor: a list of steps ----------
+KINDS = [("tap", "KEY"), ("down", "HOLD"), ("up", "LET GO"), ("click", "CLICK"), ("rclick", "R-CLICK"), ("wait", "WAIT ms"),
+         ("auto_on", "AUTOCLICK ms"), ("auto_off", "AUTOCLICK OFF")]
+LABEL = dict(KINDS)
+
+
+def to_rows(steps):
+    rows = []
+    for st in steps:
+        if st[0] == "auto":
+            rows.append(["auto_on", str(st[2])] if st[1] == "on" else ["auto_off", ""])
+        elif st[0] in ("tap", "down", "up", "wait"):
+            rows.append([st[0], str(st[1])])
+        else:
+            rows.append([st[0], ""])
+    return rows
+
+
+def to_steps(rows):
+    """Editor rows -> macro steps, or (None, message) when one is wrong."""
+    out = []
+    for i, (kind, val) in enumerate(rows, 1):
+        v = str(val).strip().lower()
+        if kind in ("tap", "down", "up"):
+            if v not in macro_engine.KEY_VK:
+                return None, f"step {i}: '{val}' isn't a key I can press"
+            out.append([kind, v])
+        elif kind == "wait":
+            try:
+                ms = int(float(v))
+            except ValueError:
+                return None, f"step {i}: the wait must be a number (ms)"
+            out.append(["wait", ms])
+        elif kind == "auto_on":
+            try:
+                ms = int(float(v or 30))
+            except ValueError:
+                return None, f"step {i}: the autoclick speed must be a number (ms)"
+            out.append(["auto", "on", max(2, min(1000, ms))])
+        elif kind == "auto_off":
+            out.append(["auto", "off"])
+        else:
+            out.append([kind])
+    if macro_engine.clean_steps(out) is None:
+        return None, "a step is out of range"
+    return out, ""
+
+
+class MacroEditor:
+    """The macro's steps, one per line, in the pixel-art look: a coloured tag per kind, the value in a small box, ^ v x.
+    A long combo scrolls inside the window instead of making it taller than the screen."""
+    TAG = {"tap": ("KEY", "#3c3c3c", "#ffffff"), "down": ("HOLD", "#3c3c3c", "#ffffff"), "up": ("LET GO", "#3c3c3c", "#ffffff"),
+           "wait": ("WAIT", "#d6d6d6", "#3c3c3c"), "click": ("CLICK", "#cfe3ff", "#24406a"), "rclick": ("R-CLICK", "#cfe3ff", "#24406a"),
+           "auto_on": ("AUTOCLICK", "#d7f0cf", "#2f5a1e"), "auto_off": ("AUTO OFF", "#d7f0cf", "#2f5a1e")}
+    UNIT = {"wait": "ms", "auto_on": "ms"}
+    W, LIST_H = 400, 430
+
+    def __init__(self, app, macro, on_save, colors, btn, fonts=None):
+        self.app, self.macro, self.on_save, self.btn = app, macro, on_save, btn
+        self.page, self.text, self.dim, self.box, self.dark = colors
+        self.f, self.fs = fonts or (("Consolas", -12, "bold"), ("Consolas", -11, "bold"))
+        self.rows = to_rows(macro["steps"])
+        top = self.top = tk.Toplevel(app.root)
+        top.title("Edit macro")
+        top.configure(bg=self.dim)
+        top.attributes("-topmost", True)
+        top.resizable(False, True)
+        body = tk.Frame(top, bg=self.page)                    # (a 2 px grey frame around everything)
+        body.pack(fill="both", expand=True, padx=2, pady=2)
+        head = tk.Frame(body, bg=self.page)
+        head.pack(fill="x", padx=10, pady=(10, 2))
+        tk.Label(head, text="MACRO", font=self.f, bg=self.page, fg=self.dim).pack(side="left")
+        self.name = tk.Entry(head, width=22, font=self.f, relief="flat", bg=self.box, fg=self.text,
+                             highlightthickness=2, highlightbackground=self.dim, highlightcolor=self.text)
+        self.name.insert(0, macro["name"])
+        self.name.pack(side="left", padx=6, ipady=2)
+        tk.Label(head, text=" " + macro["trigger"].upper() + " ", font=self.f, bg=self.dark, fg="#ffffff").pack(side="right")
+        tk.Label(head, text="KEY", font=self.fs, bg=self.page, fg=self.dim).pack(side="right", padx=(0, 4))
+        dashed_line(body, self.page, self.dim).pack(fill="x", padx=10, pady=(6, 4))
+        wrap = tk.Frame(body, bg=self.page)
+        wrap.pack(fill="both", expand=True, padx=10)
+        self.cv = tk.Canvas(wrap, bg=self.page, highlightthickness=0, bd=0, width=self.W - 34, height=self.LIST_H)
+        self.cv.pack(side="left", fill="both", expand=True)
+        self.bar = tk.Frame(wrap, bg=self.page, width=6)
+        self.bar.pack(side="right", fill="y")
+        self.thumb = tk.Frame(self.bar, bg=self.dim)
+        self.list = tk.Frame(self.cv, bg=self.page)
+        self.win = self.cv.create_window(0, 0, window=self.list, anchor="nw", width=self.W - 34)
+        self.list.bind("<Configure>", lambda e: self._scrolled())
+        for w in (self.cv, self.list):
+            w.bind("<MouseWheel>", self._wheel)
+        dashed_line(body, self.page, self.dim).pack(fill="x", padx=10, pady=(6, 4))
+        add = tk.Frame(body, bg=self.page)
+        add.pack(fill="x", padx=10)
+        tk.Label(add, text="ADD", font=self.fs, bg=self.page, fg=self.dim).pack(side="left", padx=(0, 4))
+        for kind, text, w in (("tap", "KEY", 46), ("wait", "WAIT", 50), ("click", "CLICK", 56), ("auto_on", "AUTO ON", 70),
+                              ("auto_off", "AUTO OFF", 76)):
+            self.btn(add, text, lambda k=kind: self.add(k), w, 24).pack(side="left", padx=1)
+        bot = tk.Frame(body, bg=self.page)
+        bot.pack(fill="x", padx=10, pady=(8, 10))
+        self.msg = tk.Label(bot, text=f"{len(self.rows)} steps", font=self.fs, bg=self.page, fg=self.dim)
+        self.msg.pack(side="left")
+        self.btn(bot, "Cancel", top.destroy, 74, 26).pack(side="right", padx=1)
+        self.btn(bot, "Save", self.save, 74, 26).pack(side="right", padx=1)
+        self.redraw()
+
+    def _wheel(self, e):
+        self.cv.yview_scroll(-1 if e.delta > 0 else 1, "units")
+        self._thumb()
+
+    def _scrolled(self):
+        self.cv.configure(scrollregion=self.cv.bbox("all"))
+        self._thumb()
+
+    def _thumb(self):
+        lo, hi = self.cv.yview()
+        if hi - lo >= 0.999:
+            self.thumb.place_forget()
+        else:
+            self.thumb.place(relx=0, rely=lo, relwidth=1, relheight=hi - lo)
+
+    def redraw(self):
+        for w in self.list.winfo_children():
+            w.destroy()
+        for i, (kind, val) in enumerate(self.rows):
+            card = tk.Frame(self.list, bg=self.dim)
+            card.pack(fill="x", pady=2)
+            row = tk.Frame(card, bg=self.box)
+            row.pack(fill="x", padx=2, pady=2)
+            chamfer(card, self.page, 3)
+            tk.Label(row, text=f"{i + 1:02d}", font=self.fs, bg=self.box, fg=self.dim, width=3).pack(side="left", padx=(4, 2))
+            label, bg, fg = self.TAG[kind]
+            tk.Label(row, text=label, font=self.fs, bg=bg, fg=fg, width=10).pack(side="left", padx=2, pady=3)
+            if kind in ("tap", "down", "up", "wait", "auto_on"):
+                var = tk.StringVar(value=val)
+                e = tk.Entry(row, textvariable=var, width=6, font=self.f, justify="center", relief="flat", bg=self.page, fg=self.text,
+                             highlightthickness=2, highlightbackground=self.dim, highlightcolor=self.text)
+                e.pack(side="left", padx=(6, 2), ipady=1)
+                var.trace_add("write", lambda *a, i=i, v=var: self._set(i, v.get()))
+                if kind in self.UNIT:
+                    tk.Label(row, text=self.UNIT[kind], font=self.fs, bg=self.box, fg=self.dim).pack(side="left")
+            for t, f in (("x", self.remove), ("v", self.down), ("^", self.up)):
+                self.btn(row, t, lambda i=i, f=f: f(i), 22, 20).pack(side="right", padx=1, pady=2)
+            for w in [card, row] + list(row.winfo_children()):
+                w.bind("<MouseWheel>", self._wheel, add="+")
+        self.msg.config(text=f"{len(self.rows)} steps", fg=self.dim)
+
+    def _set(self, i, v):
+        self.rows[i][1] = v
+
+    def add(self, kind):
+        self.rows.append([kind, {"tap": "1", "wait": "100", "auto_on": "30"}.get(kind, "")])
+        self.redraw()
+        self.top.after(30, lambda: (self.cv.yview_moveto(1.0), self._thumb()))
+
+    def remove(self, i):
+        del self.rows[i]
+        self.redraw()
+
+    def up(self, i):
+        if i > 0:
+            self.rows[i - 1], self.rows[i] = self.rows[i], self.rows[i - 1]
+            self.redraw()
+
+    def down(self, i):
+        if i < len(self.rows) - 1:
+            self.rows[i + 1], self.rows[i] = self.rows[i], self.rows[i + 1]
+            self.redraw()
+
+    def save(self):
+        steps, err = to_steps(self.rows)
+        if steps is None:
+            self.msg.config(text=err, fg="#a03030")
+            return
+        self.macro["steps"] = steps
+        self.macro["name"] = self.name.get().strip()[:60] or self.macro["name"]
+        self.on_save()
+        self.top.destroy()
+
+
+# ---------- v2: the whole window like the P3 mockup ----------
+FONT = "Consolas"                       # monospace + bold: the game-like font of the mockup (every Windows has it)
+
+
+def frame_art(w, h, key, page, line, dark, cut=14):
+    """The window picture: a light box with cut corners and a grey pixel border (no parchment, no gem).
+    Everything outside the box is the see-through colour."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (w, h), key)
+    d = ImageDraw.Draw(im)
+
+    def box(x0, y0, x1, y1, c, fill, outline, width):
+        pts = [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]
+        d.polygon(pts, fill=fill)
+        d.line(pts + [pts[0]], fill=outline, width=width)
+    box(0, 0, w - 1, h - 1, cut, page, dark, 4)               # the window
+    box(6, 6, w - 7, h - 7, cut - 4, page, line, 2)           # an inner line: the classic double pixel border
+    d.line((12, 204, w - 13, 204), fill=line, width=2)       # under the header
+    box(31, 243, w - 32, h - 40, 6, page, line, 2)           # the page area (the pages sit inside it)
+    return im
+
+
+def install_frame(art, ns):
+    """Replace the window picture with frame_art (same size, so every page keeps its place)."""
+    import base64
+    import io
+    w, h = art.BG_SIZE
+    im = frame_art(w, h, art.KEY_COLOR, ns["PARCH"], ns["GREYT"], "#6e6e6e")
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    art.BG_PNG = base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def dashed_line(parent, bg, color, width=280):
+    cv = tk.Canvas(parent, bg=bg, height=3, highlightthickness=0, bd=0)
+    cv.bind("<Configure>", lambda e: (cv.delete("all"), cv.create_line(0, 1, e.width, 1, fill=color, width=2, dash=(4, 3))))
+    return cv
+
+
+HEADER = {"title": (193, 30), "head": (82, 122), "bubble": (130, 92, 352, 152), "caption": (241, 122, 206),
+          "hide": (330, 18), "close": (350, 18)}
