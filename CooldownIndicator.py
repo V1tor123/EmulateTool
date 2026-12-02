@@ -97,8 +97,9 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7"
-UPDATE_BASE_URL = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"
+APP_VERSION = "1.3.7.1"  # EMULATE: upstream version + our revision
+UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
+RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
 # ======================= SETTINGS =======================
 HOTBAR_KEYS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=")
@@ -2774,6 +2775,8 @@ def load_cfg():
                                               if not (k in old_ and isinstance(v, dict) and v.get("id") == old_[k])}
     if not str(cfg["settings"].get("update_base") or "").strip():
         cfg["settings"]["update_base"] = UPDATE_BASE_URL      # (an old config saved it empty: use the built-in link)
+    if str(cfg["settings"].get("update_base") or "").strip() == RLAT_UPDATE_BASE:  # EMULATE
+        cfg["settings"]["update_base"] = UPDATE_BASE_URL      # EMULATE: never update back to the original RLAT
     if cfg["active"] not in cfg["profiles"]:
         cfg["active"] = next(iter(cfg["profiles"]))
     raw_popts = data.get("popts") if isinstance(data, dict) else None
@@ -2840,7 +2843,7 @@ def save_cfg(cfg):
 # Nothing is installed without a click. The old script is kept as CooldownIndicator.py.bak.
 # ----------------------------------------------------------------------------
 UPDATE_SCRIPT_NAME = "CooldownIndicator.py"
-UPDATE_EXE_NAME = "Rogue.Lineage.Assist.Tool.exe"      # (GitHub turns the spaces of "Rogue Lineage Assist Tool.exe" into dots)
+UPDATE_EXE_NAME = "Emulate.Tool.exe"      # EMULATE (GitHub turns the spaces of "Emulate Tool.exe" into dots)
 UPDATE_INFO_NAME = "version.txt"
 UPDATE_MAX_SCRIPT = 6 * 1024 * 1024
 UPDATE_MAX_EXE = 250 * 1024 * 1024
@@ -6512,7 +6515,7 @@ def discord_ok(url):
     return bool(re.match(r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/\d+/[\w-]+/?(?:\?.*)?$", str(url).strip()))
 
 
-def discord_embed(title, text, color, footer="Assist Tool"):
+def discord_embed(title, text, color, footer="Emulate Tool"):  # EMULATE
     return {"embeds": [{"title": title, "description": text, "color": color, "footer": {"text": footer},
                         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())}]}
 
@@ -13933,8 +13936,8 @@ class App:
         outer.pack(fill="x")
         self.moves_title = outer.title_lbl
         self.label(p, "Cooldown Blank = Weapon (needed for disarm detection, M2 works fine)\n"
-                      "By Default M1 and M2 shares cooldown. Right clicking the M2 box tells the Assist Tool that it doesn't share cooldown.\n"
-                      "Right Clicking the Move name tell the Assist Tool it's a fist move",
+                      "By Default M1 and M2 shares cooldown. Right clicking the M2 box tells the Emulate Tool that it doesn't share cooldown.\n"
+                      "Right Clicking the Move name tell the Emulate Tool it's a fist move",
                    font=self.fs, fg=DIM, justify="left", wraplength=PAGE_W - 40
                    ).pack(fill="x", padx=8, pady=(0, 3))
         self.list_header(p, "Move name", m2=True)
@@ -13954,7 +13957,7 @@ class App:
         outer, p = self.panel(f, "4.Normal Spells")
         outer.pack(fill="x")
         self.spells_title = outer.title_lbl
-        self.label(p, "Spells here aren't a Snap Spell. (Spells needed to be put here so the Assist Tool knows you're not using a Weapon Based Move.)",
+        self.label(p, "Spells here aren't a Snap Spell. (Spells needed to be put here so the Emulate Tool knows you're not using a Weapon Based Move.)",
                    font=self.fs, fg=DIM, justify="left", wraplength=PAGE_W - 40
                    ).pack(fill="x", padx=8, pady=(0, 3))
         self.list_header(p, "Spell name", m2=False)
@@ -15056,7 +15059,7 @@ class App:
         self.rail(f).pack(fill="x")
         outer, p = self.panel(f, "4.Mana %")
         outer.pack(fill="x")
-        self.label(p, "Reads your screen and tells you how much mana you have based off what Assist Tool sees.",
+        self.label(p, "Reads your screen and tells you how much mana you have based off what Emulate Tool sees.",
                    font=self.fs, justify="left", wraplength=PAGE_W - 40, fg=DIM).pack(fill="x", padx=8)
         self.check_row(p, "Show the mana % on the mana bar", "mana_pct_on")
         row = tk.Frame(p, bg=PARCH)
@@ -16355,7 +16358,7 @@ class App:
         PixBtn(parent, "< Back", lambda: self.show_extra(to), self.f, 70, 24).pack(anchor="w", padx=8, pady=(6, 0))
 
     def build_auto(self, f):
-        """Extras > Automation: the things the Assist Tool does for you (Snap Trainer, Potion Brewer / Weapon Smithing)."""
+        """Extras > Automation: the things the Emulate Tool does for you (Snap Trainer, Potion Brewer / Weapon Smithing)."""
         self.back_button(f)
         big = (self.family, -(UI_FONT_PX + 6))
         self.label(f, "Automation", font=big).pack(fill="x", padx=12, pady=(8, 0))
@@ -16395,7 +16398,7 @@ class App:
                       "2. Open your Inventory, click on Learn/Redo and right click twice on the thing you just named. (the name has to be "
                       "the exact same, for example if you want to detect Ignis in your inventory you have to name it Ignis here)\n"
                       "3. thats all lol why r u still reading\n\n"
-                      "Every Profile has their own Inventory. The Inventory is shared with the Profile, but you need to teach the Assist Tool first.",
+                      "Every Profile has their own Inventory. The Inventory is shared with the Profile, but you need to teach the Emulate Tool first.",
                    font=self.fs, justify="left", wraplength=PAGE_W - 40, fg=DIM).pack(fill="x", padx=8, pady=(2, 3))
         self.inv_body = tk.Frame(host, bg=PARCH)
         self.inv_body.pack(fill="x")
@@ -18045,9 +18048,9 @@ class App:
     # ---------- Snap Trainer page ----------
     # ---------- Extras > Automation > Potion Brewer / Weapon Smithing ----------
     BREW_NOTE = ("How to set this up\n1. Press \"Add Sequence\" as many as you need\n2. Select what key, if left blank it won't Press.\n"
-                 "    Alternatively you can open your inventory and let the Assist Tool know which Card to click on.\n"
+                 "    Alternatively you can open your inventory and let the Emulate Tool know which Card to click on.\n"
                  "    Right Clicking the Redo/Learn box removes inventory learned stuff\n"
-                 "3. Put a number between 1-10 in Clicks, it tells the Assist Tool how many times to click before starting the next sequence\n"
+                 "3. Put a number between 1-10 in Clicks, it tells the Emulate Tool how many times to click before starting the next sequence\n"
                  "4. Select where you want to put the item in (Cauldron or Anvil)\n5. Select where the Wooden Spoon/Hammer is")
 
     def brew_recipe(self):

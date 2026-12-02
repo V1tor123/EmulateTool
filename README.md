@@ -1,8 +1,10 @@
-# Rogue Lineage Assist Tool
+# Emulate Tool
 
-A free, open-source overlay and helper for **Rogue Lineage** (Roblox) on Windows (Linux and Mac builds also exist, without House). It reads what is on your screen and keyboard/mouse input, and shows cooldowns and counters on top of the game. It does not touch the game's files or memory.
+A themed fork of the **[Rogue Lineage Assist Tool](https://github.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool)** by rtcsim244144-hash (MIT License), with a **Navaran** look (the "Pantano" theme) and updates from this repository. Every feature of the original is kept. Thanks to the original author for the tool.
 
-> Not affiliated with Roblox or the Rogue Lineage developers. Use at your own risk.
+A free, open-source overlay and helper for **Rogue Lineage** (Roblox) on Windows. It reads what is on your screen and keyboard/mouse input, and shows cooldowns and counters on top of the game. It does not touch the game's files or memory.
+
+> Not affiliated with Roblox, the Rogue Lineage developers or the original Assist Tool author. Use at your own risk: the automations (Auto Bard, Alchemy / Smith, Snap Training, Day Farm) can get an account banned.
 
 ## What it does
 
@@ -33,7 +35,7 @@ Extras > House Stuff. Start a house, press "Make invite code" and send it; your 
 
 ## Install
 
-1. Open the **Releases** page of this repo and download `Rogue.Lineage.Assist.Tool.exe`.
+1. Open the **Releases** page of this repo and download `Emulate.Tool.exe` from [Releases](https://github.com/V1tor123/EmulateTool/releases).
 2. Run it. It asks for administrator rights because it needs to watch keys and clicks.
 3. Start Rogue Lineage (**1920x1080** is what it was made on; other sizes and windowed mode may need adjusting).
 4. Press **F2** to find your hotbar and use the Mana Overlay tab to find your mana bar.
@@ -76,4 +78,4 @@ Fonts: Cinzel (SIL OFL, see `Cinzel-OFL.txt`). Built with Python, tkinter, [mss]
 
 ## License
 
-Released under the **MIT License** (see `LICENSE`).
+Released under the **MIT License** (see `LICENSE`). The original copyright of the Rogue Lineage Assist Tool is kept there.

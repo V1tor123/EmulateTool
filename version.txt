@@ -1,4 +1,2 @@
-version=1.3.7
-script_sha256=c1d717c720627516ad567615347eda505c7364d0d02ab80aa43b11094f62552d
-exe_sha256=19e41962102e9458120a603fc904f348ba9da93f4663601a47513c8797bc9358
-exe_url=https://github.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/releases/latest/download/Rogue.Lineage.Assist.Tool.exe
+version=1.3.7.1
+exe_url=https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe
