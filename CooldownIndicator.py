@@ -97,7 +97,7 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7.3"  # EMULATE: upstream version + our revision
+APP_VERSION = "1.3.7.4"  # EMULATE: upstream version + our revision
 UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
 RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
@@ -11645,9 +11645,9 @@ class InputWatcher(threading.Thread):
                 _mb = "m3" if w_param in (WM_MBUTTONDOWN, WM_MBUTTONUP) else {1: "m4", 2: "m5"}.get((_mi.mouseData >> 16) & 0xFFFF)
                 _cap = getattr(self.app, "capturing", None)
                 if _mb and _mi.dwExtraInfo != TRAIN_TAG and not (_mi.flags & 0x1):
-                    if _cap and _cap[0] == "hotkey" and _cap[1] == "imenu":           # picking the Instant Menu key: a mouse button
+                    if _cap and _cap[0] == "hotkey" and (_cap[1] == "imenu" or str(_cap[1]).startswith("macro:")):  # picking a key: a mouse button
                         if w_param in (WM_XBUTTONDOWN, WM_MBUTTONDOWN):
-                            self.app.q.put(("bound", "imenu", _cap, _mb))
+                            self.app.q.put(("bound", _cap[1], _cap, _mb))
                         return 1
                     if self.app.input_trigger(_mb, w_param in (WM_XBUTTONDOWN, WM_MBUTTONDOWN)):
                         return 1
@@ -16047,7 +16047,7 @@ class App:
         self.train_total = 0
         self.extra_pages = {}
         self.dash_btns, self.dash_vars = {}, {}
-        for name in ("menu", "auto", "snap", "brew", "sell", "dash", "rc", "class", "race", "inv", "other", "gank", "check", "cview", "kda", "imenu", "dayfarm", "kbbinds", "house", "housesetup", "housemate", "gate", "gatepin", "gatekeys"):
+        for name in ("menu", "auto", "snap", "brew", "sell", "dash", "rc", "class", "race", "inv", "other", "gank", "check", "cview", "kda", "imenu", "dayfarm", "kbbinds", "house", "housesetup", "housemate", "gate", "gatepin", "gatekeys", "macros"):  # EMULATE: macros
             pg = tk.Frame(f, bg=PARCH)
             pg.place(x=0, y=0, relwidth=1, relheight=1)
             self.extra_pages[name] = pg
@@ -16063,6 +16063,7 @@ class App:
         self.build_gate(self.extra_pages["gate"])
         self.build_gatepin(self.extra_pages["gatepin"])
         self.build_gatekeys(self.extra_pages["gatekeys"])
+        self.build_macros(self.extra_pages["macros"])  # EMULATE
         self.build_dash(self.extra_pages["dash"])
         self.build_rc(self.extra_pages["rc"])
         self.build_class(self.extra_pages["class"])
@@ -16105,7 +16106,7 @@ class App:
                    wraplength=PAGE_W - 60).pack(fill="x", padx=8, pady=(0, 3))
         krow = tk.Frame(p, bg=PARCH)
         krow.pack(fill="x", padx=8, pady=(4, 6))
-        self.label(krow, "Instant Menu keybind", font=self.fs).pack(side="left")
+        self.label(krow, "Instant Menu keybind (a key or Mouse 3/4/5)", font=self.fs).pack(side="left")  # EMULATE
         self.btn_imenu = PixBtn(krow, self.key_name("imenu"), lambda: self.start_capture("imenu"), self.f, 110, 24)
         self.btn_imenu.pack(side="right")
         self.key_btns["imenu"] = self.btn_imenu
@@ -16515,6 +16516,133 @@ class App:
             tk.Label(row, image=(self.other_menu_icon if key == "other" else self.extra_icons[key]), bg=PARCH, bd=0, width=62).pack(side="left")
             PixBtn(row, text, lambda k=key: self.show_extra(k), big, 200, 44).pack(side="left", padx=(8, 0))
 
+    # ---------- EMULATE: Extras > Automation > Macros ----------
+    def build_macros(self, f):
+        self.back_button(f, "auto")
+        self.label(f, "Macros", font=(self.family, -(UI_FONT_PX + 6))).pack(fill="x", padx=12, pady=(8, 0))
+        box, p = self.panel(f, "Macros")
+        box.pack(fill="x", padx=6, pady=6)
+        self.label(p, "Import an AutoHotkey combo script (.ahk / .txt): every hotkey in it becomes a macro of the profile you are on. "
+                      "They only run while the game is in front and stop while the chat is open. They are NOT in shared profiles: "
+                      "everyone imports their own. Automation can get your account banned.", font=self.fs, justify="left", fg=DIM,
+                   wraplength=PAGE_W - 60).pack(fill="x", padx=8, pady=(0, 3))
+        self.macro_prof_lbl = self.label(p, "", font=self.fs)
+        self.macro_prof_lbl.pack(fill="x", padx=8)
+        PixBtn(p, "Import .ahk", self.macro_import, self.f, 130, 26, bd=2).pack(anchor="w", padx=8, pady=(6, 6))
+        self.macro_list = tk.Frame(p, bg=PARCH)
+        self.macro_list.pack(fill="x", padx=8, pady=(0, 6))
+        self.rebuild_macros()
+
+    def macros_here(self):
+        return self.cfg.setdefault("macros", {}).setdefault(self.cfg["active"], [])
+
+    def rebuild_macros(self):
+        if not hasattr(self, "macro_list"):
+            return
+        for w in self.macro_list.winfo_children():
+            w.destroy()
+        self.macro_prof_lbl.config(text=f"Profile: {self.cfg['active']}")
+        ms = self.macros_here()
+        if not ms:
+            self.label(self.macro_list, "No macros on this profile yet.", font=self.fs, fg=DIM).pack(anchor="w")
+        cap = self.capturing
+        for i, m in enumerate(ms):
+            row = tk.Frame(self.macro_list, bg=PARCH)
+            row.pack(fill="x", pady=1)
+            self.label(row, m["name"][:18], font=self.fs).pack(side="left")
+            PixBtn(row, "X", lambda i=i: self.macro_remove(i), self.f, 24, 22).pack(side="right")
+            PixBtn(row, "ON" if m["on"] else "OFF", lambda i=i: self.macro_toggle(i), self.f, 40, 22).pack(side="right", padx=2)
+            waiting = bool(cap and cap[0] == "hotkey" and cap[1] == "macro:%d" % i)
+            PixBtn(row, "..." if waiting else hotkey_label(m["trigger"]), lambda i=i: self.start_capture("macro:%d" % i),
+                   self.f, 70, 22).pack(side="right", padx=2)
+
+    def macro_toggle(self, i):
+        m = self.macros_here()[i]
+        m["on"] = not m["on"]
+        save_cfg(self.cfg)
+        self.rebuild_macros()
+
+    def macro_remove(self, i):
+        del self.macros_here()[i]
+        save_cfg(self.cfg)
+        self.rebuild_macros()
+
+    def macro_set_key(self, i, hk):
+        """A picked key ('c', 'caps lock', 'f1', 'm4' ...) for macro i. Returns an error message or None."""
+        hk = {"caps lock": "capslock", "escape": "esc", "left shift": "shift", "right shift": "shift", "left ctrl": "ctrl",
+              "right ctrl": "ctrl", "left alt": "alt", "right alt": "alt"}.get(hk, hk)
+        if hk not in macro_engine.TRIGGERS:
+            return "That key can't start a macro"
+        if hk in {str(self.cfg["settings"].get("key_" + a, "")).lower() for a, _ in HOTKEY_ACTIONS}:
+            return f"{hotkey_label(hk)} is already a keybind of the tool"
+        if hk == self.cfg["settings"].get("key_imenu") or (is_mouse_key(hk) and hk == self.cfg["settings"].get("autoclick_key")):
+            return f"{hotkey_label(hk)} is already used (Instant Menu / Autoclicker)"
+        ms = self.macros_here()
+        if any(j != i and m["trigger"] == hk for j, m in enumerate(ms)):
+            return f"Another macro already uses {hotkey_label(hk)}"
+        ms[i]["trigger"] = hk
+        save_cfg(self.cfg)
+        return None
+
+    def macro_import(self):
+        try:
+            from tkinter import filedialog
+            path = filedialog.askopenfilename(parent=self.root, title="Pick an AutoHotkey script",
+                                              filetypes=[("AutoHotkey", "*.ahk *.txt"), ("All files", "*.*")])
+        except Exception as ex:
+            self.say(f"Couldn't open the file picker: {ex}", "Import failed")
+            return
+        if not path:
+            return
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read(400000)
+        except Exception as ex:
+            self.say(f"Couldn't read it: {ex}", "Import failed")
+            return
+        import ahk_import
+        macros, warns = ahk_import.parse_ahk(text, path)
+        if not macros:
+            self.say("No hotkey in that file could be turned into a macro." + (f" ({len(warns)} lines not understood)" if warns else ""),
+                     "Nothing imported")
+            return
+        self.macro_review(macros, warns)
+
+    def macro_review(self, macros, warns):
+        top = tk.Toplevel(self.root)
+        top.title("Import macros")
+        top.configure(bg=PARCH)
+        top.attributes("-topmost", True)
+        names = {"tap": lambda s: s[1], "down": lambda s: s[1] + "(down)", "up": lambda s: s[1] + "(up)",
+                 "click": lambda s: "click", "rclick": lambda s: "rclick", "wait": lambda s: "%gms" % s[1],
+                 "auto": lambda s: "autoclick-on" if s[1] == "on" else "autoclick-off"}
+        lines = []
+        for m in macros:
+            lines.append(f"[{hotkey_label(m['trigger'])}]" + (" (the key also reaches the game)" if m["pass"] else ""))
+            lines.append("  " + " ".join(names[s[0]](s) for s in m["steps"]))
+        if warns:
+            lines.append("")
+            lines.append("NOT understood (left out of the macros):")
+            lines += ["  " + w for w in warns]
+        txt = tk.Text(top, width=70, height=min(30, len(lines) + 2), bg=PARCH, fg=BROWN, wrap="word", bd=0)
+        txt.insert("1.0", chr(10).join(lines))
+        txt.config(state="disabled")
+        txt.pack(padx=10, pady=8)
+        row = tk.Frame(top, bg=PARCH)
+        row.pack(pady=(0, 8))
+
+        def add():
+            ms = self.macros_here()
+            for m in macros:
+                ms[:] = [x for x in ms if x["trigger"] != m["trigger"]]      # (the same key again: the new one replaces it)
+                ms.append(m)
+            save_cfg(self.cfg)
+            top.destroy()
+            self.rebuild_macros()
+            self.say(f"{len(macros)} macro(s) added to {self.cfg['active']}", "Macros added")
+        PixBtn(row, "Add", add, self.f, 80, 26, bd=2).pack(side="left", padx=4)
+        PixBtn(row, "Cancel", top.destroy, self.f, 80, 26).pack(side="left", padx=4)
+
     def back_button(self, parent, to="menu"):
         PixBtn(parent, "< Back", lambda: self.show_extra(to), self.f, 70, 24).pack(anchor="w", padx=8, pady=(6, 0))
 
@@ -16523,11 +16651,12 @@ class App:
         self.back_button(f)
         big = (self.family, -(UI_FONT_PX + 6))
         self.label(f, "Automation", font=big).pack(fill="x", padx=12, pady=(8, 0))
-        for i, (key, text, icon) in enumerate((("snap", "Snap Trainer", "snap"), ("brew", "Alchemy/Smith", "brew"), ("sell", "Appraise Sell", "sell"), ("dayfarm", "Day Farm", "dayfarm"))):
+        for i, (key, text, icon) in enumerate((("snap", "Snap Trainer", "snap"), ("brew", "Alchemy/Smith", "brew"), ("sell", "Appraise Sell", "sell"), ("dayfarm", "Day Farm", "dayfarm"),
+                                              ("macros", "Macros", "kbbinds"))):  # EMULATE: Macros
             row = tk.Frame(f, bg=PARCH)
             row.pack(fill="x", padx=12, pady=(10 if i == 0 else 6, 0))
             tk.Label(row, image=self.extra_icons[icon], bg=PARCH, bd=0, width=62).pack(side="left")
-            PixBtn(row, text, lambda k=key: self.show_extra(k), big, 200, 44).pack(side="left", padx=(8, 0))
+            PixBtn(row, text, lambda k=key: (self.rebuild_macros() if k == "macros" else None, self.show_extra(k)), big, 200, 44).pack(side="left", padx=(8, 0))
 
     def build_rc(self, f):
         """Race/Class: the menu with 'Classes' and 'Races' (same look as the Extras menu)."""
@@ -20910,6 +21039,8 @@ class App:
         token = ("hotkey", action, time.time())
         self.capturing = token
         self.update_key_texts()
+        if str(action).startswith("macro:"):  # EMULATE
+            self.rebuild_macros()
         self.say("Press the new key (Esc = cancel). Combos like ctrl+k work too.", "Press a key...")
 
         def worker():
@@ -20925,6 +21056,12 @@ class App:
             return                       # cancelled or replaced by a newer pick
         self.capturing = None
         S = self.cfg["settings"]
+        if action.startswith("macro:"):  # EMULATE: the key of a macro
+            msg = self.macro_set_key(int(action[6:]), (hk or "").lower()) if hk and hk.lower() != "esc" else "Keybind unchanged"
+            self.rebuild_macros()
+            if msg:
+                self.say(msg, "Key unchanged")
+            return
         if action == "imenu" and is_mouse_key(hk):  # EMULATE: Instant Menu on a mouse button
             if hk == S.get("autoclick_key") or any(m.get("trigger") == hk for ms in self.cfg.get("macros", {}).values() for m in ms):
                 self.update_key_texts()
