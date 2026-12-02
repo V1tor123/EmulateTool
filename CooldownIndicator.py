@@ -12564,6 +12564,7 @@ OKGREEN, DIM = "#4f8a2b", "#8d8379"
 VIR_BOX = "#8ec8ff"                        # name box of a Viribus spell: its key casts it and holds F
 GREEN_BOX = "#a3d484"                      # M2 box: M1 and M2 DON'T share; name box: the move unequips after use
 import emulate_theme  # EMULATE
+import emulate_ui  # EMULATE: pixel-art look (cut corners, living banner, macro editor)
 emulate_theme.apply(ART, globals())  # EMULATE: Navaran "Pantano" theme (art + colours above, and PARCH / GREYT / BROWN)
 
 WIN_W, WIN_H = ART.BG_SIZE                 # 387 x 1034
@@ -13164,6 +13165,8 @@ class PixBtn(tk.Frame):
         self.lbl.bind("<Leave>", lambda e: self.lbl.config(bg="#ffffff" if self.on else TAN))
         self.lbl.bind("<ButtonPress-1>", lambda e: self.lbl.config(bg=TAN_DN))
         self.lbl.bind("<ButtonRelease-1>", self._up)
+        if w >= 16 and h >= 16:  # EMULATE: cut corners
+            emulate_ui.chamfer(self, emulate_ui.parent_bg(parent, PARCH), 2)
 
     def set_on(self, on):
         self.on = bool(on)
@@ -13274,7 +13277,8 @@ class App:
             _sh = 0
         APP_ROOT[0] = r
         UI_SC[0] = sc_ok(self.cfg.get("ui_scale", 1.0), _sh if _sh >= 480 else None)         # (dragging a corner scales the whole window)
-        self.h1 = window_height_ok(self.cfg.get("win_h", WIN_H), _sh if _sh >= 480 else None, UI_SC[0])      # the height in unscaled units (a small screen gets a window that fits)
+        _h0 = self.cfg.get("win_h") or (emulate_ui.first_window_height(_sh, WIN_MIN_H, UI_SC[0]) if _sh >= 480 else WIN_H)  # EMULATE: fits the screen
+        self.h1 = window_height_ok(_h0, _sh if _sh >= 480 else None, UI_SC[0])      # the height in unscaled units (a small screen gets a window that fits)
         self.win_h = S(self.h1)                                                              # ... and in real pixels
         r.geometry(f"{S(WIN_W)}x{self.win_h}+20+0")
         r.attributes("-topmost", bool(self.cfg["settings"]["topmost"]))
@@ -13417,9 +13421,10 @@ class App:
 
         # banner: green mushroom = tracking (always)
         cv.create_rectangle(147, 14, 240, 195, fill=CREAM, outline="", tags=("banner",))
-        cv.create_image(193, 94, image=self.img_head, tags=("banner",))  # EMULATE
-        self.caption = cv.create_text(193, 166, text="Tracking", width=86, justify="center",
+        _head_item = cv.create_image(193, 94, image=self.img_head, tags=("banner",))  # EMULATE
+        self.caption = cv.create_text(193, 166, text="Tracking", width=80, justify="center",
                                       font=self.fs, fill=BROWN, tags=("banner",))
+        self.emulate_banner = emulate_ui.Banner(self, cv, ui_img, _head_item, self.caption, (GREYT, "#ffffff"))  # EMULATE
 
         # hide / close buttons on the orange rail to the right of the banner
         self.corner_button(281, 95, "-", lambda: self.q.put(("hide",)))
@@ -14024,9 +14029,11 @@ class App:
     def panel(self, parent, title):
         outer = tk.Frame(parent, bg=GREYT)
         inner = tk.Frame(outer, bg=PARCH)
-        inner.pack(fill="both", expand=True, pady=4)
+        inner.pack(fill="both", expand=True, padx=2, pady=2)  # EMULATE: a frame on every side
         title_lbl = self.label(inner, title)
-        title_lbl.pack(fill="x", padx=8, pady=(3, 3))
+        title_lbl.pack(fill="x", padx=8, pady=(4, 1))
+        tk.Frame(inner, bg=GREYT, height=2).pack(fill="x", padx=8, pady=(0, 3))  # EMULATE: a line under the title
+        emulate_ui.chamfer(outer, emulate_ui.parent_bg(parent, PARCH), 4)  # EMULATE: cut corners
         outer.title_lbl = title_lbl
         return outer, inner
 
@@ -16588,10 +16595,21 @@ class App:
             row.pack(fill="x", pady=1)
             self.label(row, m["name"][:18], font=self.fs).pack(side="left")
             PixBtn(row, "X", lambda i=i: self.macro_remove(i), self.f, 24, 22).pack(side="right")
+            PixBtn(row, "Edit", lambda i=i: self.macro_edit(i), self.f, 40, 22).pack(side="right", padx=2)
             PixBtn(row, "ON" if m["on"] else "OFF", lambda i=i: self.macro_toggle(i), self.f, 40, 22).pack(side="right", padx=2)
             waiting = bool(cap and cap[0] == "hotkey" and cap[1] == "macro:%d" % i)
             PixBtn(row, "..." if waiting else hotkey_label(m["trigger"]), lambda i=i: self.start_capture("macro:%d" % i),
                    self.f, 70, 22).pack(side="right", padx=2)
+
+    def macro_edit(self, i):
+        m = self.macros_here()[i]
+
+        def saved():
+            save_cfg(self.cfg)
+            self.rebuild_macros()
+            self.say(f"Macro '{m['name']}' saved", "Macro saved")
+        emulate_ui.MacroEditor(self, m, saved, (PARCH, BROWN, DIM, "#ffffff", BROWN),
+                               lambda parent, text, cmd, w, h: PixBtn(parent, text, cmd, self.f, w, h))
 
     def macro_toggle(self, i):
         m = self.macros_here()[i]
@@ -21486,6 +21504,10 @@ class App:
             cap = "Telekinesis" if getattr(self.tracker, "tele", False) else "Disarmed"
         else:
             cap = f"Armed: {armed}" if armed else "Tracking"
+        _eb = getattr(self, "emulate_banner", None)  # EMULATE: the Navaran says it / sleeps / blinks
+        if _eb is not None:
+            _eb.tick(now)
+            cap = _eb.caption(cap)
         if cap != self._last_cap:
             self.cv.itemconfigure(self.caption, text=cap)
             self._last_cap = cap

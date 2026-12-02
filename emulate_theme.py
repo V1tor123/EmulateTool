@@ -96,10 +96,20 @@ def recolor_hex(color):
     return "#%02x%02x%02x" % (r, g, b)
 
 
-def head_image(size):
-    """The Navaran head as an RGBA picture of size x size (pixel art, scaled without smoothing)."""
+HEAD_MOODS = {                       # rows that change for each face (the rest is HEAD_ROWS)
+    "open": {},
+    "blink": {6: ".KSSSSSSSSSSRRK.", 7: ".KSSSEESSEESRRK."},          # eyes half shut: one row
+    "sleep": {6: ".KSSSSSSSSSSRRK.", 7: ".KSSEEESEEESRRK.", 10: ".KSSSSSMMSSSRRK."},   # closed eyes, a wider line
+}
+
+
+def head_image(size, mood="open"):
+    """The Navaran head as an RGBA picture of size x size (pixel art, scaled without smoothing). mood: open / blink / sleep."""
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    for y, row in enumerate(HEAD_ROWS):
+    rows = list(HEAD_ROWS)
+    for i, r in HEAD_MOODS.get(mood, {}).items():
+        rows[i] = r
+    for y, row in enumerate(rows):
         for x, ch in enumerate(row):
             if ch != ".":
                 im.putpixel((x, y), HEAD_PALETTE[ch] + (255,))
