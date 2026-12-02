@@ -33,6 +33,8 @@ class Banner:
         self.faces = {m: ui_img(emulate_theme.head_image(74, m)) for m in ("open", "blink", "sleep")}
         self.mood, self.blink_until = "open", 0.0
         self.next_blink = 0.0
+        self.meme, self.meme_until, self.next_meme, self.now = "", 0.0, 0.0, 0.0
+        cv.tag_bind(head_item, "<Button-1>", lambda e: self.say_now(), add="+")      # click the Navaran: he says something
         line, fill = colors
         # the speech bubble next to the face (cut corners, a little tail pointing at the face)
         x0, y0, x1, y1 = HEADER["bubble"]
@@ -44,10 +46,24 @@ class Banner:
         cv.itemconfigure(head_item, image=self.faces["open"])
 
     def caption(self, cap):
-        """The caption the tool wants to show -> what the Navaran says."""
+        """The caption the tool wants to show -> what the Navaran says. A real message (Armed, Running ...) always wins."""
+        if cap == "Tracking" and getattr(self, "now", 0.0) < getattr(self, "meme_until", 0.0) and getattr(self, "meme", ""):
+            return self.meme
         if self.mood == "sleep" and cap == "Tracking":
             return "Zzz... (game not in front)"
         return cap
+
+    def profile(self):
+        try:
+            return self.app.cfg.get("active", "")
+        except Exception:
+            return ""
+
+    def say_now(self, now=None):
+        import time as _t
+        now = _t.time() if now is None else now
+        self.meme, self.meme_until = pick_line(self.profile()), now + MEME_SHOW
+        self.next_meme = now + random.uniform(*MEME_EVERY)
 
     @staticmethod
     def awake(app):
@@ -61,6 +77,11 @@ class Banner:
         return False
 
     def tick(self, now):
+        self.now = now
+        if not self.next_meme:
+            self.next_meme = now + random.uniform(*MEME_EVERY)
+        if now >= self.next_meme:
+            self.say_now(now)
         awake = self.awake(self.app)
         if not self.next_blink:
             self.next_blink = now + random.uniform(2.0, 5.0)
@@ -170,6 +191,95 @@ class UpdateWindow:
                 self.top.destroy()
             except Exception:
                 pass
+
+
+
+# ---------- what the Navaran says (the user's lines) ----------
+MEME_LINES = {
+    "encontra": ["Calma, eu só vim copiar sua build. Sua dignidade fica por sua conta.",
+                 "Bonita classe. Seria uma pena se alguém... aprendesse ela.",
+                 "Você parece experiente. Vou usar você como material de estudo.",
+                 "Não é skill issue, é falta de compatibilidade com meu Navaran.",
+                 "Eu não tenho main. Eu tenho problemas de identidade."],
+    "gank": ["GG! Pode mandar o próximo currículo.",
+             "Isso foi um gank ou um pedido de ajuda?",
+             "Volta quando terminar o tutorial.",
+             "Eu nem precisei usar o cérebro nessa luta.",
+             "Mais um dia trabalhando como problema público de Gaia."],
+    "morre": ["LAG. Claramente. Não aceito outras explicações.",
+              "Meu personagem não morreu, ele está em manutenção.",
+              "Foi tudo parte do plano. Um plano muito ruim.",
+              "O servidor simplesmente não suporta meu potencial.",
+              "Eu estava testando o dano que você causava. Parabéns."],
+    "faceless": ["Olha, um homem sem rosto e com mais personalidade que eu.",
+                 "Faceless detectado. Chance de sobreviver: inexistente.",
+                 "Esse aí não tem rosto porque perdeu a vergonha faz tempo."],
+    "freshie": ["Relaxa, pequeno. Gaia não vai te machucar. Eu vou.",
+                "Primeiro dia em Gaia? Que coincidência, último também.",
+                "Eu poderia te ensinar o jogo. Mas hoje estou ocupado sendo um problema."],
+    "aleatorio": ["Navaran não tem identidade, tem DLC de personalidade.",
+                  "Minha build é baseada em copiar os outros e decepcionar a mim mesmo.",
+                  "Eu não tenho trauma de wipe. Eu tenho assinatura mensal.",
+                  "Rogue Lineage não é um jogo, é um teste psicológico.",
+                  "Meu maior inimigo é o botão de sair.",
+                  "Meu personagem tem mais wipes que eu tenho horas de sono.",
+                  "Se eu quisesse paz, não teria escolhido Gaia."],
+}
+MEME_EVERY = (40.0, 90.0)          # seconds between lines on their own
+MEME_SHOW = 7.0                    # how long a line stays in the bubble
+
+
+def pick_line(profile="", rnd=random):
+    """A line for the Navaran to say. A Faceless profile hears the Faceless lines more often."""
+    if "faceless" in str(profile).lower() and rnd.random() < 0.4:
+        return rnd.choice(MEME_LINES["faceless"])
+    return rnd.choice([l for v in MEME_LINES.values() for l in v])
+
+
+class MascotBubble:
+    """A small speech bubble next to the little Navaran in the corner of the screen (while the tool is hidden)."""
+
+    def __init__(self, root, colors, font):
+        self.root, (self.page, self.text, self.line), self.font = root, colors, font
+        self.win = None
+        self.until = 0.0
+        self.next = 0.0
+
+    def tick(self, now, shown, pos, size, profile=""):
+        if not shown:
+            self.hide()
+            self.next = 0.0
+            return
+        if not self.next:
+            self.next = now + random.uniform(*MEME_EVERY)
+        if self.win is not None and now >= self.until:
+            self.hide()
+        if now >= self.next:
+            self.next = now + random.uniform(*MEME_EVERY)
+            self.say(pick_line(profile), pos, size, now)
+
+    def say(self, text, pos, size, now):
+        self.hide()
+        w = self.win = tk.Toplevel(self.root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.configure(bg=self.line)
+        tk.Label(w, text=text, font=self.font, bg=self.page, fg=self.text, wraplength=220, justify="left",
+                 padx=8, pady=6).pack(padx=2, pady=2)
+        chamfer(w, self.line, 3)
+        w.update_idletasks()
+        bw, bh = w.winfo_reqwidth(), w.winfo_reqheight()
+        x, y = int(pos[0]) - bw - 6, int(pos[1]) + max(0, (size[1] - bh) // 2)
+        w.geometry(f"+{max(0, x)}+{max(0, y)}")
+        self.until = now + MEME_SHOW
+
+    def hide(self):
+        if self.win is not None:
+            try:
+                self.win.destroy()
+            except Exception:
+                pass
+            self.win = None
 
 
 # ---------- the window fits the screen ----------

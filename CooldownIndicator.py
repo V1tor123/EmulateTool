@@ -13984,6 +13984,7 @@ class App:
         self.ac_badge = AutoclickBadge(r, self.append_log)                 # "Autoclicker: ON / OFF" + its pause key
         self.bard_on = False  # EMULATE: Auto Bard
         self.bard_badge = BardBadge(r, self.append_log)                # "Auto Bard is Active." (never hidden while it runs)
+        BARD_LOG[0] = self.append_log                                  # (what Auto Bard sees goes to the log)
         self.autobard = AutoBard(self)
         self.autobard.start()
         self.kda_ov = KdaOverlay(r, self.append_log)                  # the KDA counters (bottom left of the game)
@@ -18076,6 +18077,9 @@ class App:
             self.mascot.show(x, y)
         elif self.mascot.shown:
             self.mascot.hide()
+        if getattr(self, "mascot_bubble", None) is None:  # EMULATE: the little Navaran talks now and then
+            self.mascot_bubble = emulate_ui.MascotBubble(self.root, (PARCH, BROWN, GREYT), self.fs)
+        self.mascot_bubble.tick(time.time(), self.mascot.shown, self.mascot.pos, self.mascot.size, self.cfg.get("active", ""))
 
     def mascot_pop(self):
         """Clicked: the macro window comes back and the Scroom goes away."""
