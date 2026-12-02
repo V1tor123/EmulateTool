@@ -59,27 +59,54 @@ def test_key_color_pixels_untouched():
     assert np.array_equal(a, b)
 
 
-def test_paper_turns_green():
+def _themed():
+    ns, art = _namespace(), _art()
+    T.apply(art, ns)
+    return ns
+
+
+def test_paper_turns_white():
     h, s, v = _hsv(T.recolor_hex("#d7cbbf"))
-    assert 75 <= h <= 95
-    assert abs(v - _hsv("#d7cbbf")[2]) <= 0.01
+    assert s < 0.03 and v >= 0.9
 
 
-def test_gem_turns_emerald():
-    h, _, _ = _hsv(T.recolor_hex("#790000"))
-    assert 130 <= h <= 150
+def test_gem_turns_white():
+    h, s, v = _hsv(T.recolor_hex("#790000"))
+    assert s < 0.03 and v >= 0.8
 
 
-def test_wood_turns_moss():
-    h, _, v = _hsv(T.recolor_hex("#e8ad72"))
-    assert 50 <= h <= 60
-    assert v < 0.6
+def test_wood_frame_turns_white():
+    h, s, v = _hsv(T.recolor_hex("#e8ad72"))
+    assert s < 0.03 and v >= 0.85
+
+
+def test_outlines_are_soft_grey():
+    h, s, v = _hsv(T.recolor_hex("#3d3024"))
+    assert s < 0.03 and 0.4 <= v <= 0.6                         # visible, but not black: the theme stays white
 
 
 def test_text_contrast():
-    text = T.recolor_hex("#423529")
-    assert _contrast(text, T.recolor_hex("#d7cbbf")) >= 4.5
-    assert _contrast(text, T.recolor_hex("#d8bca1")) >= 4.5
+    ns = _themed()
+    for bg in ("PARCH", "TAN", "TAN_HI", "TAN_DN", "CREAM"):
+        assert _contrast(ns["BROWN"], ns[bg]) >= 4.5, bg
+    assert _contrast(ns["DIM"], ns["PARCH"]) >= 4.5
+
+
+def test_tabs_and_buttons_stand_out_from_the_page():
+    ns = _themed()
+    assert abs(_lum(ns["TAN"]) - _lum(ns["PARCH"])) >= 0.05
+    assert abs(_lum(ns["TAN_DN"]) - _lum(ns["TAN"])) >= 0.05
+
+
+def test_everything_is_grey_or_white():
+    ns = _themed()
+    for k in T.THEMED_NAMES:
+        assert _hsv(ns[k])[1] < 0.03, k
+
+
+def test_notice_panel_colour_is_neutral():
+    h, s, v = _hsv(T.NOTICE_DARK)
+    assert s < 0.03 and _contrast(T.NOTICE_DARK, "#ffffff") >= 4.5
 
 
 def test_semantic_colors_untouched():
@@ -117,7 +144,8 @@ def test_head_image():
     assert im.mode == "RGBA" and im.size == (74, 74)
     assert im.getpixel((0, 0))[3] == 0
     c = im.getpixel((37, 37))
-    assert c[3] == 255 and c[:3] in ((0xb8, 0x91, 0x5c), (0x0d, 0x0d, 0x0b))
+    assert c[3] == 255 and min(c[:3]) >= 0xe8                     # a white face (pure white Navaran)
+    assert im.getpixel((26, 30))[:3] == T.HEAD_PALETTE["E"]        # the left eye: a dark dot
 
 
 def test_macros_icon():

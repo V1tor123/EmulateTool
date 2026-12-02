@@ -97,7 +97,7 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7.5"  # EMULATE: upstream version + our revision
+APP_VERSION = "1.3.7.6"  # EMULATE: upstream version + our revision
 UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
 RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
@@ -13720,7 +13720,7 @@ class App:
     def show_notice(self, title, sub, lines, button="Close", on_close=None, bullets=True, confirm=False, on_button=None, second=None):
         """lines: list of text (one bullet each). The list scrolls (mouse wheel + thumb) only when it does not fit."""
         self.close_notice()
-        DARK = "#4d4238"
+        DARK = emulate_theme.NOTICE_DARK  # EMULATE (was "#4d4238")
         holder = self.pages["main"].master
         ov = tk.Frame(holder, bg=DARK)
         ov.place(x=0, y=0, relwidth=1, relheight=1)

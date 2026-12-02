@@ -1,6 +1,6 @@
 # Emulate Tool 🟢
 
-Overlay e ajudante gratuito e open source pro **Rogue Lineage** (Roblox) no Windows, com o visual da raça **Navaran** (tema "Pântano").
+Overlay e ajudante gratuito e open source pro **Rogue Lineage** (Roblox) no Windows, com o visual da raça **Navaran** (tema "Pure White Navaran").
 
 É um fork do **[Rogue Lineage Assist Tool](https://github.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool)**, feito pelo rtcsim244144-hash (licença MIT). Todas as funções do original continuam aqui, e as atualizações vêm deste repositório. Valeu ao autor original pela ferramenta!
 
@@ -23,6 +23,15 @@ O programa lê o que aparece na tela e o que você aperta no teclado e no mouse,
 - Automação de **Alchemy / Smith** e **Snap Training**.
 - **Checklists** do lado da barra de mana e um **Gank Ping** que manda um print pra um webhook do Discord.
 - Janela **What's New?** (lida das notas de release deste repositório) e um aviso de **Update Available** com o que mudou. Nada é instalado sem você clicar.
+
+## Macros
+
+Extras > Automation > **Macros** > **Import .ahk**: cada hotkey do seu script de AutoHotkey vira uma macro do perfil ativo (Send, `{tecla down}` / `{tecla up}`, Click, Sleep / HyperSleep e o autoclick com `SetTimer`). Não precisa ter o AutoHotkey instalado.
+
+- Só rodam com o Roblox na frente e param com o chat aberto.
+- As teclas e cliques da macro contam pros cooldowns (igual a um script AHK).
+- Cada um importa as suas: macros **não vão** no código de compartilhar perfil.
+- Linha que o importador não entende aparece num aviso antes de você adicionar.
 
 ## House (vida dos housemates)
 
@@ -74,7 +83,9 @@ O passo a passo pra publicar uma versão nova e pra puxar as atualizações do R
 
 ## O que mudou em relação ao original
 
-- Tema Navaran "Pântano" (`emulate_theme.py`): moldura de madeira verde-musgo, papel verde, gema esmeralda e a cabeça do Navaran no topo. As cores de ligado/desligado continuam iguais.
+- Tema "Pure White Navaran" (`emulate_theme.py`): tudo em branco e cinza claro, contornos em cinza suave e o rosto do Navaran branco e neutro no topo. As cores de ligado/desligado continuam iguais.
+- Macros: importe seus scripts de AutoHotkey em Extras > Automation > Macros (veja "Macros" abaixo).
+- Instant Menu aceita Mouse 3/4/5.
 - Nome Emulate Tool e atualizações deste repositório. Uma configuração copiada do RLAT é trocada sozinha pra cá.
 - Kit de build completo (`find_tcl.py`, ícone, gerador do `version.txt`) e testes automáticos em `tests/`.
 - Todas as mudanças dentro do `CooldownIndicator.py` estão marcadas com `# EMULATE`, o que facilita juntar com as atualizações do original.

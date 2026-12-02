@@ -1,7 +1,8 @@
-"""Emulate Tool: the Navaran "Pantano" (swamp) theme.
+"""Emulate Tool: the "Pure White Navaran" theme (white and light grey everywhere, a white Navaran face).
 
 Applied at start-up on top of the upstream art (scroom_assets) and colour constants, so a new upstream picture gets the
 theme too. Only the frame art and the UI colours change; the on/off colours (OKGREEN, red/green icons) stay as they are.
+(It was the green "Pantano" theme up to 1.3.7.5.)
 """
 import base64
 import io
@@ -13,8 +14,9 @@ KEY = (0xFE, 0x00, 0xFE)            # the see-through colour of the window art: 
 THEMED_NAMES = ("PARCH", "GREYT", "BROWN", "TAN", "TAN_HI", "TAN_DN", "ORANGE", "CREAM", "DIM")
 
 # The Lesser Navaran's head (16x16), after the wiki picture Lnav_new.png. '.' = see-through.
-HEAD_PALETTE = {"K": (0x1c, 0x19, 0x0e), "S": (0xb8, 0x91, 0x5c), "L": (0xc9, 0xa3, 0x6c), "D": (0x9c, 0x7a, 0x47),
-                "R": (0xa8, 0x84, 0x4f), "E": (0x0d, 0x0d, 0x0b), "M": (0x30, 0x24, 0x0d)}
+HEAD_PALETTE = {"K": (0x7d, 0x7d, 0x7d), "S": (0xf4, 0xf4, 0xf4), "L": (0xff, 0xff, 0xff), "D": (0xdc, 0xdc, 0xdc),
+                "R": (0xe8, 0xe8, 0xe8), "E": (0x1e, 0x1e, 0x1e), "M": (0x6a, 0x6a, 0x6a)}     # a white, neutral face
+NOTICE_DARK = "#5c5c5c"             # the "What's New?" panel (white text on it): neutral grey instead of brown
 HEAD_ROWS = (
     "................",
     ".KKKKKKKKKKKKKK.",
@@ -61,33 +63,19 @@ def _hsv_to_rgb(h, s, v):
 
 
 def _recolor_array(rgb8):
-    """uint8 array (..., 3) -> recoloured uint8 array (rules first-match-wins, see the design doc)."""
+    """uint8 array (..., 3) -> the white theme: every colour becomes a grey (first match wins).
+    red (the gem) -> pearl white; dark (outlines) -> a soft grey; anything else -> white / light grey by brightness. (The text colour
+    BROWN is set on its own in apply: it stays dark.)"""
     rgb = rgb8.astype(np.float64) / 255.0
     h, s, v = _rgb_to_hsv(rgb)
-    nh, ns, nv = h.copy(), s.copy(), v.copy()
+    lum = rgb[..., 0] * 0.299 + rgb[..., 1] * 0.587 + rgb[..., 2] * 0.114
     keep = np.all(rgb8 == np.array(KEY, dtype=np.uint8), axis=-1)
-    done = keep.copy()
-
-    red = ~done & ((h < 15) | (h > 345)) & (s > 0.5)
-    nh[red] = 140.0
-    done |= red
-
-    dark = ~done & (v < 0.35)
-    nh[dark] = 70.0
-    done |= dark
-
-    paper = ~done & ((s < 0.32) | ((v > 0.8) & (s < 0.45)))
-    nh[paper] = 85.0
-    ns[paper] = np.minimum(0.35, s[paper] * 0.8 + 0.1)        # keeps the paper / tab / button difference
-    nv[paper] = np.minimum(v[paper], 0.9)
-    done |= paper
-
-    wood = ~done & (h >= 20) & (h <= 50)
-    nh[wood] = 55.0
-    ns[wood] = s[wood] * 0.8
-    nv[wood] = v[wood] * 0.62
-
-    out = np.clip(np.rint(_hsv_to_rgb(nh, ns, nv) * 255.0), 0, 255).astype(np.uint8)
+    red = ~keep & ((h < 15) | (h > 345)) & (s > 0.5)
+    dark = ~keep & ~red & (v < 0.35)
+    grey = 0.62 + 0.38 * np.power(np.clip(lum, 0.0, 1.0), 0.8)
+    grey = np.where(red, 0.75 + 0.25 * v, np.where(dark, 0.36 + v * 0.6, grey))      # outlines: soft grey, not black
+    g8 = np.clip(np.rint(grey * 255.0), 0, 255).astype(np.uint8)
+    out = np.stack([g8, g8, g8], axis=-1)
     out[keep] = rgb8[keep]
     return out
 
@@ -129,6 +117,15 @@ def apply(art_module, namespace):
     for name in THEMED_NAMES:
         if name in namespace:
             namespace[name] = recolor_hex(namespace[name])
+    if "PARCH" in namespace:                                  # tabs / buttons: a little darker than the page, so they stand out
+        p = int(namespace["PARCH"][1:3], 16)
+        g = lambda d: "#%02x%02x%02x" % ((max(0, min(255, p + d)),) * 3)
+        for name, d in (("TAN", -18), ("TAN_HI", 8), ("TAN_DN", -33)):
+            if name in namespace:
+                namespace[name] = g(d)
+    for name, col in (("CREAM", "#ffffff"), ("DIM", "#696969"), ("GREYT", "#9a9a9a"), ("BROWN", "#3c3c3c")):   # (BROWN = the text)
+        if name in namespace:
+            namespace[name] = col
 
 
 # The Macros icon (Extras > Automation > Macros): the user's "Emblema Neon de Automação Orbital", 112 x 112.
