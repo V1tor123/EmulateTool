@@ -138,3 +138,29 @@ def test_frame_survives_save_and_load(tmp_path, monkeypatch):
                                       "frame": [0.4, 0.2, 0.5]}}), encoding="utf-8")
     monkeypatch.setattr(CI, "CONFIG_FILE", str(f))
     assert CI.load_cfg()["mana"]["frame"] == [0.4, 0.2, 0.5]
+
+
+def tapered_frame_picture():
+    """Like the user's art: a narrow nub on top (rows 218-223), the frame gets wide at row 226, the same at the bottom."""
+    a = np.array(grey_frame_picture())
+    a[218:226, 400:480] = 0
+    a[218:224, 437:443] = (116, 110, 109, 255)                 # the nub
+    a[224:226, 420:460] = (116, 110, 109, 255)                 # getting wider
+    a[226:230, 406:475] = (116, 110, 109, 255)                 # the wide cap
+    a[820:824, 406:475] = (116, 110, 109, 255)
+    a[824:832, 400:480] = 0
+    a[824:832, 437:443] = (116, 110, 109, 255)
+    return Image.fromarray(a, "RGBA")
+
+
+def test_art_frame_rows_skip_the_nub():
+    img = tapered_frame_picture()
+    assert CI._frame_rows(img, CI.image_rails(img)) == (226, 824)
+
+
+def test_game_frame_rows_use_the_wide_cap_row():
+    rgb = game_screen()
+    rgb[485:500] = (90, 120, 60)
+    rgb[497, 108:124] = CI.RAIL                                 # a narrow top row ...
+    rgb[498:500, 97:135] = CI.RAIL                              # ... then the wide cap
+    assert CI.game_frame_rows(rgb, GAME[0], GAME[1])[0] == 498

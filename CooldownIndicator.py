@@ -5499,9 +5499,20 @@ def _image_rails_kind(img):  # EMULATE: (rails, "colour" | "shape" | None)
 
 def _frame_rows(img, rails):  # EMULATE
     """(top, bottom + 1) of a custom frame: the visible rows between the outer edges of its two rails (caps included)."""
-    a = np.array(img.convert("RGBA"))[:, rails[0][0]:rails[1][1] + 1, 3] > 128
-    ys = np.where(a.any(axis=1))[0]
-    return int(ys.min()), int(ys.max()) + 1
+    w = (np.array(img.convert("RGBA"))[:, rails[0][0]:rails[1][1] + 1, 3] > 128).sum(axis=1)
+    ys = np.where(w > 0)[0]
+    return _wide_rows(w, int(ys.min()), int(ys.max()))
+
+
+def _wide_rows(w, y0, y1):  # EMULATE
+    """(top, bottom + 1) of a frame whose visible rows run y0..y1 (w = how wide each row is): its first and last WIDE row, so a
+    narrow ornament (a nub on top of a cap) is not taken for the frame's edge. Wide = 3/4 of the widest row near that end."""
+    k = max(3, (y1 - y0 + 1) // 10)
+    top_rows, bot_rows = range(y0, min(y1, y0 + k - 1) + 1), range(max(y0, y1 - k + 1), y1 + 1)
+    tt, bt = 0.75 * max(w[y] for y in top_rows), 0.75 * max(w[y] for y in bot_rows)
+    top = next(y for y in top_rows if w[y] >= tt)
+    bot = next(y for y in reversed(bot_rows) if w[y] >= bt)
+    return top, bot + 1
 
 
 def mana_picture_zone(img):  # EMULATE
@@ -5529,7 +5540,11 @@ def game_frame_rows(rgb, gl, gr, reach=60, gap=3):  # EMULATE
             else:
                 miss += 1
         return last
-    return edge(int(gl[2]), -1), edge(int(gl[3]), 1) + 1
+    ft, fb = edge(int(gl[2]), -1), edge(int(gl[3]), 1)
+    w = _rail_mask(rgb[:, x0:x1].astype(np.int16), 24).sum(axis=1)
+    top, _ = _wide_rows(w, ft, int(gl[2]) + 2)                 # EMULATE: the wide cap row, not a narrow ornament above it
+    _, bot = _wide_rows(w, int(gl[3]) - 2, fb)
+    return top, bot
 
 
 def mana_fit_zone(game, geo):  # EMULATE
