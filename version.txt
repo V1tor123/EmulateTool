@@ -1,5 +1,5 @@
-version=1.3.7.9
-notes=Interface nova pixel art
-note=Interface nova pixel art
-exe_sha256=874dd8255f656adb7c7965da163115511773166e3843bf4400187625f369c7c2
+version=1.3.7.11
+notes=Tela de loading na atualizacao, Navaran mais vivo, cor das moedinhas de dash
+note=Tela de loading na atualizacao, Navaran mais vivo, cor das moedinhas de dash
+exe_sha256=e0d67b2acfca86d89bb476da67ebbcf390cc0eebd1b2a214aaaf480337133829
 exe_url=https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe
