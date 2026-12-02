@@ -1,5 +1,5 @@
-version=1.3.7.5
-notes=Macros contam pros cooldowns; End/Home/Insert/Delete/PageUp/PageDown como tecla de macro
-note=Macros contam pros cooldowns; End/Home/Insert/Delete/PageUp/PageDown como tecla de macro
-exe_sha256=7f03789d7984b8545d24ee4676c47b01b1f7a0a6ec3ef2258faca776f20b6fe1
+version=1.3.7.6
+notes=Tema Pure White Navaran
+note=Tema Pure White Navaran
+exe_sha256=9d4aa20e41435a1bcb47d87118ce9ce346929183a2bef6233c4aa5312e707fd1
 exe_url=https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe
