@@ -58,6 +58,10 @@ As configurações ficam salvas do lado do exe, em `cooldown_indicator_config.js
 
 **Já usava o RLAT original?** Copie o seu `cooldown_indicator_config.json` pra pasta do Emulate Tool. Ele puxa as suas configurações e passa a se atualizar por aqui.
 
+## Idioma
+
+A ferramenta abre em português. Em Configurações, o botão **Idioma** troca pra inglês (os textos originais do RLAT) na hora, sem reiniciar. A escolha fica salva.
+
 ## Atualizar
 
 Configurações > "Procurar atualizações" > "Atualizar agora". Ele baixa a versão nova deste repositório, confere o checksum do arquivo e reinicia sozinho. As suas configurações não são mexidas.

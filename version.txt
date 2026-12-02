@@ -1,5 +1,5 @@
-version=1.3.7.15
-notes=As falas do Navaran não tiram mais o foco do Roblox (a barra de tarefas não aparece mais). Settings: liga/desliga das falas e botão pra posicionar o balão em cima do jogo. A janela acompanha o mouse na hora ao arrastar.
-note=As falas do Navaran não tiram mais o foco do Roblox (a barra de tarefas não aparece mais). Settings: liga/desliga das falas e botão pra posicionar o balão em cima do jogo. A janela acompanha o mouse na hora ao arrastar.
-exe_sha256=e726e265b2269ceb245b03b8879958f111cd2092be4af3db4b6209e413139810
+version=1.3.7.16
+notes=Versão 1.0.0: o Emulate Tool agora é em português (Configurações > Language troca pra English), o Navaran tem personalidades (Navaran, Debochado, Caótico, Tryhard) e comenta o que acontece, e o Day Farm não mexe mais o mouse sozinho e tenta de novo o Play e o menu.
+note=Versão 1.0.0: o Emulate Tool agora é em português (Configurações > Language troca pra English), o Navaran tem personalidades (Navaran, Debochado, Caótico, Tryhard) e comenta o que acontece, e o Day Farm não mexe mais o mouse sozinho e tenta de novo o Play e o menu.
+exe_sha256=baf77c8210c9b38ae4681baecd01d139e4398607f44423624572daca7169aae3
 exe_url=https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe
