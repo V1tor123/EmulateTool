@@ -16611,8 +16611,8 @@ class App:
             save_cfg(self.cfg)
             self.rebuild_macros()
             self.say(f"Macro '{m['name']}' saved", "Macro saved")
-        emulate_ui.MacroEditor(self, m, saved, (PARCH, BROWN, DIM, "#ffffff", BROWN),
-                               lambda parent, text, cmd, w, h: PixBtn(parent, text, cmd, self.f, w, h))
+        emulate_ui.MacroEditor(self, m, saved, (PARCH, BROWN, GREYT, "#ffffff", BROWN),
+                               lambda parent, text, cmd, w, h: PixBtn(parent, text, cmd, self.fs, w, h), (self.f, self.fs))
 
     def macro_toggle(self, i):
         m = self.macros_here()[i]

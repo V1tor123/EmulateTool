@@ -119,56 +119,103 @@ def to_steps(rows):
 
 
 class MacroEditor:
-    """A window with the macro's steps, one per line: change the value, move it up / down, remove it, add new ones."""
+    """The macro's steps, one per line, in the pixel-art look: a coloured tag per kind, the value in a small box, ^ v x.
+    A long combo scrolls inside the window instead of making it taller than the screen."""
+    TAG = {"tap": ("KEY", "#3c3c3c", "#ffffff"), "down": ("HOLD", "#3c3c3c", "#ffffff"), "up": ("LET GO", "#3c3c3c", "#ffffff"),
+           "wait": ("WAIT", "#d6d6d6", "#3c3c3c"), "click": ("CLICK", "#cfe3ff", "#24406a"), "rclick": ("R-CLICK", "#cfe3ff", "#24406a"),
+           "auto_on": ("AUTOCLICK", "#d7f0cf", "#2f5a1e"), "auto_off": ("AUTO OFF", "#d7f0cf", "#2f5a1e")}
+    UNIT = {"wait": "ms", "auto_on": "ms"}
+    W, LIST_H = 400, 430
 
-    def __init__(self, app, macro, on_save, colors, btn):
+    def __init__(self, app, macro, on_save, colors, btn, fonts=None):
         self.app, self.macro, self.on_save, self.btn = app, macro, on_save, btn
         self.page, self.text, self.dim, self.box, self.dark = colors
+        self.f, self.fs = fonts or (("Consolas", -12, "bold"), ("Consolas", -11, "bold"))
         self.rows = to_rows(macro["steps"])
         top = self.top = tk.Toplevel(app.root)
         top.title("Edit macro")
-        top.configure(bg=self.page)
+        top.configure(bg=self.dim)
         top.attributes("-topmost", True)
-        head = tk.Frame(top, bg=self.page)
-        head.pack(fill="x", padx=10, pady=(8, 4))
-        tk.Label(head, text="Name", bg=self.page, fg=self.text).pack(side="left")
-        self.name = tk.Entry(head, width=24)
+        top.resizable(False, True)
+        body = tk.Frame(top, bg=self.page)                    # (a 2 px grey frame around everything)
+        body.pack(fill="both", expand=True, padx=2, pady=2)
+        head = tk.Frame(body, bg=self.page)
+        head.pack(fill="x", padx=10, pady=(10, 2))
+        tk.Label(head, text="MACRO", font=self.f, bg=self.page, fg=self.dim).pack(side="left")
+        self.name = tk.Entry(head, width=22, font=self.f, relief="flat", bg=self.box, fg=self.text,
+                             highlightthickness=2, highlightbackground=self.dim, highlightcolor=self.text)
         self.name.insert(0, macro["name"])
-        self.name.pack(side="left", padx=6)
-        tk.Label(head, text=f"Key: {macro['trigger'].upper()}", bg=self.page, fg=self.dim).pack(side="left", padx=6)
-        self.list = tk.Frame(top, bg=self.page)
-        self.list.pack(fill="both", expand=True, padx=10)
-        add = tk.Frame(top, bg=self.page)
-        add.pack(fill="x", padx=10, pady=6)
-        for kind, text in (("tap", "+ Key"), ("wait", "+ Wait"), ("click", "+ Click"), ("auto_on", "+ Autoclick"),
-                           ("auto_off", "+ Autoclick off")):
-            self.btn(add, text, lambda k=kind: self.add(k), 92, 24).pack(side="left", padx=2)
-        bot = tk.Frame(top, bg=self.page)
-        bot.pack(fill="x", padx=10, pady=(0, 10))
-        self.msg = tk.Label(bot, text="", bg=self.page, fg="#a03030")
+        self.name.pack(side="left", padx=6, ipady=2)
+        tk.Label(head, text=" " + macro["trigger"].upper() + " ", font=self.f, bg=self.dark, fg="#ffffff").pack(side="right")
+        tk.Label(head, text="KEY", font=self.fs, bg=self.page, fg=self.dim).pack(side="right", padx=(0, 4))
+        dashed_line(body, self.page, self.dim).pack(fill="x", padx=10, pady=(6, 4))
+        wrap = tk.Frame(body, bg=self.page)
+        wrap.pack(fill="both", expand=True, padx=10)
+        self.cv = tk.Canvas(wrap, bg=self.page, highlightthickness=0, bd=0, width=self.W - 34, height=self.LIST_H)
+        self.cv.pack(side="left", fill="both", expand=True)
+        self.bar = tk.Frame(wrap, bg=self.page, width=6)
+        self.bar.pack(side="right", fill="y")
+        self.thumb = tk.Frame(self.bar, bg=self.dim)
+        self.list = tk.Frame(self.cv, bg=self.page)
+        self.win = self.cv.create_window(0, 0, window=self.list, anchor="nw", width=self.W - 34)
+        self.list.bind("<Configure>", lambda e: self._scrolled())
+        for w in (self.cv, self.list):
+            w.bind("<MouseWheel>", self._wheel)
+        dashed_line(body, self.page, self.dim).pack(fill="x", padx=10, pady=(6, 4))
+        add = tk.Frame(body, bg=self.page)
+        add.pack(fill="x", padx=10)
+        tk.Label(add, text="ADD", font=self.fs, bg=self.page, fg=self.dim).pack(side="left", padx=(0, 4))
+        for kind, text, w in (("tap", "KEY", 46), ("wait", "WAIT", 50), ("click", "CLICK", 56), ("auto_on", "AUTO ON", 70),
+                              ("auto_off", "AUTO OFF", 76)):
+            self.btn(add, text, lambda k=kind: self.add(k), w, 24).pack(side="left", padx=1)
+        bot = tk.Frame(body, bg=self.page)
+        bot.pack(fill="x", padx=10, pady=(8, 10))
+        self.msg = tk.Label(bot, text=f"{len(self.rows)} steps", font=self.fs, bg=self.page, fg=self.dim)
         self.msg.pack(side="left")
-        self.btn(bot, "Cancel", top.destroy, 80, 26).pack(side="right", padx=2)
-        self.btn(bot, "Save", self.save, 80, 26).pack(side="right", padx=2)
+        self.btn(bot, "Cancel", top.destroy, 74, 26).pack(side="right", padx=1)
+        self.btn(bot, "Save", self.save, 74, 26).pack(side="right", padx=1)
         self.redraw()
+
+    def _wheel(self, e):
+        self.cv.yview_scroll(-1 if e.delta > 0 else 1, "units")
+        self._thumb()
+
+    def _scrolled(self):
+        self.cv.configure(scrollregion=self.cv.bbox("all"))
+        self._thumb()
+
+    def _thumb(self):
+        lo, hi = self.cv.yview()
+        if hi - lo >= 0.999:
+            self.thumb.place_forget()
+        else:
+            self.thumb.place(relx=0, rely=lo, relwidth=1, relheight=hi - lo)
 
     def redraw(self):
         for w in self.list.winfo_children():
             w.destroy()
         for i, (kind, val) in enumerate(self.rows):
-            row = tk.Frame(self.list, bg=self.box, highlightthickness=2, highlightbackground=self.dim)
-            row.pack(fill="x", pady=1)
-            chip_bg = {"tap": self.dark, "down": self.dark, "up": self.dark, "wait": "#d0d0d0", "click": "#cfe3ff",
-                       "rclick": "#cfe3ff", "auto_on": "#d7f0cf", "auto_off": "#d7f0cf"}[kind]
-            chip_fg = "#ffffff" if chip_bg == self.dark else self.text
-            tk.Label(row, text=f"{i + 1:>2}", bg=self.box, fg=self.dim, width=3).pack(side="left")
-            tk.Label(row, text=LABEL[kind], bg=chip_bg, fg=chip_fg, width=14).pack(side="left", padx=2, pady=2)
+            card = tk.Frame(self.list, bg=self.dim)
+            card.pack(fill="x", pady=2)
+            row = tk.Frame(card, bg=self.box)
+            row.pack(fill="x", padx=2, pady=2)
+            chamfer(card, self.page, 3)
+            tk.Label(row, text=f"{i + 1:02d}", font=self.fs, bg=self.box, fg=self.dim, width=3).pack(side="left", padx=(4, 2))
+            label, bg, fg = self.TAG[kind]
+            tk.Label(row, text=label, font=self.fs, bg=bg, fg=fg, width=10).pack(side="left", padx=2, pady=3)
             if kind in ("tap", "down", "up", "wait", "auto_on"):
                 var = tk.StringVar(value=val)
-                e = tk.Entry(row, textvariable=var, width=8)
-                e.pack(side="left", padx=4)
+                e = tk.Entry(row, textvariable=var, width=6, font=self.f, justify="center", relief="flat", bg=self.page, fg=self.text,
+                             highlightthickness=2, highlightbackground=self.dim, highlightcolor=self.text)
+                e.pack(side="left", padx=(6, 2), ipady=1)
                 var.trace_add("write", lambda *a, i=i, v=var: self._set(i, v.get()))
+                if kind in self.UNIT:
+                    tk.Label(row, text=self.UNIT[kind], font=self.fs, bg=self.box, fg=self.dim).pack(side="left")
             for t, f in (("x", self.remove), ("v", self.down), ("^", self.up)):
-                self.btn(row, t, lambda i=i, f=f: f(i), 24, 22).pack(side="right", padx=1)
+                self.btn(row, t, lambda i=i, f=f: f(i), 22, 20).pack(side="right", padx=1, pady=2)
+            for w in [card, row] + list(row.winfo_children()):
+                w.bind("<MouseWheel>", self._wheel, add="+")
+        self.msg.config(text=f"{len(self.rows)} steps", fg=self.dim)
 
     def _set(self, i, v):
         self.rows[i][1] = v
@@ -176,6 +223,7 @@ class MacroEditor:
     def add(self, kind):
         self.rows.append([kind, {"tap": "1", "wait": "100", "auto_on": "30"}.get(kind, "")])
         self.redraw()
+        self.top.after(30, lambda: (self.cv.yview_moveto(1.0), self._thumb()))
 
     def remove(self, i):
         del self.rows[i]
@@ -194,7 +242,7 @@ class MacroEditor:
     def save(self):
         steps, err = to_steps(self.rows)
         if steps is None:
-            self.msg.config(text=err)
+            self.msg.config(text=err, fg="#a03030")
             return
         self.macro["steps"] = steps
         self.macro["name"] = self.name.get().strip()[:60] or self.macro["name"]
