@@ -97,7 +97,7 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7.1"  # EMULATE: upstream version + our revision
+APP_VERSION = "1.3.7.2"  # EMULATE: upstream version + our revision
 UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
 RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
@@ -5370,9 +5370,9 @@ def _rail_mask(a, tol):
     return (np.abs(a - np.array(RAIL)).sum(axis=2) <= tol) | _bright_cream(a)
 
 
-def find_rails(mask, min_len):
+def find_rails(mask, min_len, max_w=None):  # EMULATE: max_w
     """Two long vertical orange rails side by side -> ((xa, xb, ya, yb), (xa, xb, ya, yb)) or None.
-    Each rail is a group of neighbouring columns (the frame's rail is 2 px wide)."""
+    Each rail is a group of neighbouring columns (the frame's rail is 2 px wide). max_w: wider groups are no rail."""
     cols = []
     for x in range(mask.shape[1]):
         c = mask[:, x]
@@ -5388,6 +5388,8 @@ def find_rails(mask, min_len):
             rails[-1] = (rails[-1][0], x, min(ya, rails[-1][2]), max(yb, rails[-1][3]))
         else:
             rails.append((x, x, ya, yb))
+    if max_w:                                                          # EMULATE
+        rails = [r for r in rails if r[1] - r[0] + 1 <= max_w]         # EMULATE
     best = None
     for i, a in enumerate(rails):
         for b in rails[i + 1:]:
@@ -5422,7 +5424,18 @@ def find_mana_bar(rgb):
 def image_rails(img):
     a = np.array(img.convert("RGBA")).astype(np.int16)
     mask = (a[..., 3] > 128) & (np.abs(a[..., :3] - np.array(RAIL)).sum(axis=2) <= 24)
-    return find_rails(mask, max(20, img.height // 4))
+    r = find_rails(mask, max(20, img.height // 4))
+    if r is None:                                                      # EMULATE: a frame of any colour (e.g. a grey one
+        r = find_rails(a[..., 3] >= 250, max(20, img.height // 4), max_w=16)  # EMULATE: next to a picture): its opaque rails
+    return r
+
+
+def mana_picture_zone(img):  # EMULATE
+    """Where 100% and 0% sit in a custom picture (fractions of its height): the top and bottom of its frame."""
+    r = image_rails(img)
+    if not r:
+        return [0.02, 0.98]
+    return [round(r[0][2] / float(img.height), 3), round((r[0][3] + 1) / float(img.height), 3)]
 
 
 def mana_inner(img):
@@ -15332,7 +15345,7 @@ class App:
             dest = path
         m = self.cfg["mana"]
         m["image"] = dest
-        m["zone"] = [0.02, 0.98]
+        m["zone"] = mana_picture_zone(img)  # EMULATE (was [0.02, 0.98]: wrong for a picture with space around its bar)
         m["w"] = round(m["h"] * img.width / float(img.height), 1)   # same height, the picture's own shape
         self._after_mana_picture()
         self.say("Picture loaded. Use 'Move / resize' (or Find bar) to fit it, and the two % lines to put "
