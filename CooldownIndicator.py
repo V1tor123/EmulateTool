@@ -242,6 +242,7 @@ DEFAULT_SETTINGS = {
     "dash_cd": 1.5,          # seconds
     "pb_cd": 3.0,
     "mana_dash_cd": 5.2,     # every blue coin
+    "mana_coin_color": "",   # EMULATE: the ring colour of the Mana Dash coins ("" = the game's blue), e.g. "#000000"
     "dj_cd": 4.1,            # Whisperer's Double Jump cooldown
     "dj_window": 0.5,        # two Space presses this close together = a double jump
     "ens_dj_cd": 2.1,        # Enshroud gives a Double Jump while the Shrouded buff lasts: its cooldown
@@ -1583,11 +1584,22 @@ COIN_ICON_PNG = {"fist": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABn0lEQV
 RING_HUE = {"mana": 0.60, "jump": 0.77, "awk_dash": 0.63, "awk_pb": 0.63, "fisch_dash": 0.50, "fisch_pb": 0.50}      # blue (Dragon Sage / Faceless) / purple (Whisperer's Double Jump)
 RING_DARK = {"awk_dash": 0.62, "awk_pb": 0.62}   # (the ring's brightness is scaled by this: dark blue)
 _coin_cache = {}
+MANA_COIN_COLOR = [""]  # EMULATE: settings["mana_coin_color"] (set by the App): "" = blue
+
+
+def _ring_in_colour(img, ring, color):  # EMULATE
+    """The coin with its ring in `color` ('#rrggbb'), keeping the ring's shading (a little light stays, so black still reads)."""
+    a = np.array(img.convert("RGBA")).astype(float)
+    v = a[..., :3].max(axis=-1, keepdims=True) / 255.0
+    c = np.array([int(color[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
+    col = c * (0.45 + 0.55 * v) + 28.0 * v
+    a[..., :3] = np.where(ring[..., None], np.clip(col, 0, 255), a[..., :3])
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
 
 
 def coin_icon(kind):
     """The 24x24 picture of a ready coin: the game's own icon (Mana Dash / Double Jump: the Dash icon with a blue / purple ring)."""
-    key = ("icon", kind)
+    key = ("icon", kind, MANA_COIN_COLOR[0] if kind == "mana" else "")  # EMULATE: the colour is part of the key
     if key not in _coin_cache:
         src = {"awk_pb": "pb", "fisch_pb": "pb"}.get(kind, kind if kind in ("fist", "dash", "pb") else "dash")
         img = Image.open(io.BytesIO(base64.b64decode(COIN_ICON_PNG[src]))).convert("RGBA")
@@ -1601,6 +1613,8 @@ def coin_icon(kind):
             rgb = Image.fromarray(hsv.astype(np.uint8), "HSV").convert("RGB").convert("RGBA")
             rgb.putalpha(img.getchannel("A"))
             img = rgb
+            if kind == "mana" and re.fullmatch(r"#[0-9a-fA-F]{6}", MANA_COIN_COLOR[0] or ""):  # EMULATE: a colour of your own
+                img = _ring_in_colour(img, ring, MANA_COIN_COLOR[0])
         _coin_cache[key] = img
     return _coin_cache[key]
 
@@ -17071,6 +17085,14 @@ class App:
         self.entry_row(p, "Mana needed for a mana dash (%)", "mana_dash_min", float, w=56, h=22)
         self.entry_row(p, "Mana dash timeout (seconds)", "mana_dash_timeout", float, w=56, h=22)
         self.entry_row(p, "Mana dash cooldown (each blue coin)", "mana_dash_cd", float, w=56, h=22)
+        crow = tk.Frame(p, bg=PARCH)  # EMULATE: the coins' colour
+        crow.pack(fill="x", padx=8, pady=(4, 2))
+        self.label(crow, "Coin colour", font=self.fs).pack(side="left")
+        self.mana_coin_btn = PixBtn(crow, "", self.pick_mana_coin_color, self.f, 40, 22)
+        self.mana_coin_btn.pack(side="left", padx=(6, 2))
+        PixBtn(crow, "Black", lambda: self.set_mana_coin_color("#000000"), self.fs, 48, 22).pack(side="left", padx=2)
+        PixBtn(crow, "Blue (default)", lambda: self.set_mana_coin_color(""), self.fs, 100, 22).pack(side="left", padx=2)
+        self.show_mana_coin_color()
         self.label(p, "Timeout: after a mana dash, dash key presses are ignored for this long, so spamming the key "
                       "doesn't use up several blue coins at once.", **small).pack(fill="x", padx=8, pady=(0, 3))
         box, p = self.panel(host, "Wraith Knight")
@@ -17696,7 +17718,7 @@ class App:
             img = self._dash_cache[key] = dash_art(art, w, h, st if k not in ("mana", "awk_dash", "fisch_dash") else list(st))
             if txt:
                 img = self._dash_cache[key] = draw_center_text(img.copy(), txt)
-        return f"{art}{st}{txt}", img
+        return f"{art}{st}{txt}{MANA_COIN_COLOR[0]}", img  # EMULATE: a new coin colour redraws
 
     def live_slots(self, now):
         """{key: screen x of its slot centre} when the hotbar isn't the full 12 slots (the game re-centres what is left) or the
@@ -20405,6 +20427,30 @@ class App:
                 ok, msg = False, f"{type(ex).__name__}: {ex}"
             self.q.put(("gank_hook", ok, "Gank ping sent" if ok else msg))
         threading.Thread(target=work, daemon=True).start()
+
+    def show_mana_coin_color(self):  # EMULATE
+        c = self.cfg["settings"].get("mana_coin_color") or "#3f7fe0"
+        MANA_COIN_COLOR[0] = self.cfg["settings"].get("mana_coin_color") or ""
+        try:
+            self.mana_coin_btn.lbl.config(bg=c)
+        except Exception:
+            pass
+
+    def set_mana_coin_color(self, color):  # EMULATE: "" = the game's blue
+        self.cfg["settings"]["mana_coin_color"] = color
+        save_cfg(self.cfg)
+        _coin_cache.clear()
+        self.show_mana_coin_color()
+
+    def pick_mana_coin_color(self):  # EMULATE
+        try:
+            from tkinter import colorchooser
+            got = colorchooser.askcolor(color=self.cfg["settings"].get("mana_coin_color") or "#3f7fe0", parent=self.root,
+                                        title="Mana Dash coin colour")[1]
+        except Exception:
+            got = None
+        if got:
+            self.set_mana_coin_color(got.lower())
 
     def tool_focused(self):  # EMULATE: the Emulate Tool window is the active one (the Navaran stays awake)
         return emulate_ui.tool_focused(self.root)
