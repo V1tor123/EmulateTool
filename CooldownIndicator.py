@@ -12566,6 +12566,7 @@ GREEN_BOX = "#a3d484"                      # M2 box: M1 and M2 DON'T share; name
 import emulate_theme  # EMULATE
 import emulate_ui  # EMULATE: pixel-art look (cut corners, living banner, macro editor)
 emulate_theme.apply(ART, globals())  # EMULATE: Navaran "Pantano" theme (art + colours above, and PARCH / GREYT / BROWN)
+emulate_ui.install_frame(ART, globals())  # EMULATE: the pixel-art window (cut corners, no parchment)
 
 WIN_W, WIN_H = ART.BG_SIZE                 # 387 x 1034
 PAGE_X, PAGE_Y, PAGE_W, PAGE_H = 37, 247, 313, 565      # page area inside the frame
@@ -13286,10 +13287,11 @@ class App:
         # ---- fonts ----
         load_private_fonts()
         self.family, self.has_font = pick_family(r)
+        self.family = emulate_ui.FONT  # EMULATE: monospace bold, like the mockup
         px = UI_FONT_PX
-        self.f = (self.family, -px)
-        self.fs = (self.family, -(px - 1))
-        self.fm = tkfont.Font(root=r, family=self.family, size=-(px - 1))
+        self.f = (self.family, -(px - 1), "bold")   # EMULATE: 1 px smaller (Consolas bold is wider)
+        self.fs = (self.family, -(px - 2), "bold")
+        self.fm = tkfont.Font(root=r, family=self.family, size=-(px - 1), weight="bold")
         self.num_family = self.family if (self.has_font or not IS_WIN) else "Segoe UI"       # the numbers on the screen: Manufaktur too (a clear bold system font only when it isn't found)
 
         self.build_ui()
@@ -13419,16 +13421,17 @@ class App:
         cv.bind("<Motion>", self.grip_hover)
         cv.bind("<Double-Button-1>", self.grip_reset)
 
-        # banner: green mushroom = tracking (always)
-        cv.create_rectangle(147, 14, 240, 195, fill=CREAM, outline="", tags=("banner",))
-        _head_item = cv.create_image(193, 94, image=self.img_head, tags=("banner",))  # EMULATE
-        self.caption = cv.create_text(193, 166, text="Tracking", width=80, justify="center",
+        # banner: EMULATE - title on top, the Navaran on the left, a speech bubble next to it (the P3 mockup)
+        _H = emulate_ui.HEADER
+        cv.create_text(*_H["title"], text="EMULATE TOOL", font=(self.family, -(UI_FONT_PX + 6), "bold"), fill=BROWN, tags=("banner",))
+        _head_item = cv.create_image(*_H["head"], image=self.img_head, tags=("banner",))
+        self.caption = cv.create_text(_H["caption"][0], _H["caption"][1], text="Tracking", width=_H["caption"][2], justify="center",
                                       font=self.fs, fill=BROWN, tags=("banner",))
         self.emulate_banner = emulate_ui.Banner(self, cv, ui_img, _head_item, self.caption, (GREYT, "#ffffff"))  # EMULATE
 
         # hide / close buttons on the orange rail to the right of the banner
-        self.corner_button(281, 95, "-", lambda: self.q.put(("hide",)))
-        self.corner_button(301, 95, "x", self.on_close)
+        self.corner_button(*emulate_ui.HEADER["hide"], "-", lambda: self.q.put(("hide",)))  # EMULATE: top right corner
+        self.corner_button(*emulate_ui.HEADER["close"], "x", self.on_close)
 
         # tabs
         self.tab_rect = {}
@@ -14032,14 +14035,14 @@ class App:
         inner.pack(fill="both", expand=True, padx=2, pady=2)  # EMULATE: a frame on every side
         title_lbl = self.label(inner, title)
         title_lbl.pack(fill="x", padx=8, pady=(4, 1))
-        tk.Frame(inner, bg=GREYT, height=2).pack(fill="x", padx=8, pady=(0, 3))  # EMULATE: a line under the title
+        emulate_ui.dashed_line(inner, PARCH, GREYT).pack(fill="x", padx=8, pady=(0, 3))  # EMULATE: a dashed line under the title
         emulate_ui.chamfer(outer, emulate_ui.parent_bg(parent, PARCH), 4)  # EMULATE: cut corners
         outer.title_lbl = title_lbl
         return outer, inner
 
     def rail(self, parent):
-        r = tk.Frame(parent, bg=BROWN, height=9)
-        tk.Frame(r, bg=ORANGE).place(x=0, y=3, relwidth=1, height=3)
+        r = tk.Frame(parent, bg=PARCH, height=9)  # EMULATE: a thin grey line between sections, not a heavy bar
+        tk.Frame(r, bg=GREYT).place(x=8, y=4, relwidth=1, width=-16, height=2)
         return r
 
     @staticmethod

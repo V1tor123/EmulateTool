@@ -34,10 +34,11 @@ class Banner:
         self.mood, self.blink_until = "open", 0.0
         self.next_blink = 0.0
         line, fill = colors
-        # the speech bubble around the caption (cut corners, a little tail up to the face)
-        x0, y0, x1, y1, c = 151, 142, 236, 191, 5
-        pts = [x0 + c, y0, 186, y0, 193, y0 - 7, 200, y0, x1 - c, y0, x1, y0 + c, x1, y1 - c, x1 - c, y1, x0 + c, y1, x0, y1 - c,
-               x0, y0 + c]
+        # the speech bubble next to the face (cut corners, a little tail pointing at the face)
+        x0, y0, x1, y1 = HEADER["bubble"]
+        c, my = 6, (HEADER["bubble"][1] + HEADER["bubble"][3]) // 2
+        pts = [x0 + c, y0, x1 - c, y0, x1, y0 + c, x1, y1 - c, x1 - c, y1, x0 + c, y1, x0, y1 - c, x0, my + 7, x0 - 9, my,
+               x0, my - 7, x0, y0 + c]
         self.bubble = cv.create_polygon(pts, fill=fill, outline=line, width=2, tags=("banner",))
         cv.tag_lower(self.bubble, caption_item)
         cv.itemconfigure(head_item, image=self.faces["open"])
@@ -199,3 +200,46 @@ class MacroEditor:
         self.macro["name"] = self.name.get().strip()[:60] or self.macro["name"]
         self.on_save()
         self.top.destroy()
+
+
+# ---------- v2: the whole window like the P3 mockup ----------
+FONT = "Consolas"                       # monospace + bold: the game-like font of the mockup (every Windows has it)
+
+
+def frame_art(w, h, key, page, line, dark, cut=14):
+    """The window picture: a light box with cut corners and a grey pixel border (no parchment, no gem).
+    Everything outside the box is the see-through colour."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (w, h), key)
+    d = ImageDraw.Draw(im)
+
+    def box(x0, y0, x1, y1, c, fill, outline, width):
+        pts = [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]
+        d.polygon(pts, fill=fill)
+        d.line(pts + [pts[0]], fill=outline, width=width)
+    box(0, 0, w - 1, h - 1, cut, page, dark, 4)               # the window
+    box(6, 6, w - 7, h - 7, cut - 4, page, line, 2)           # an inner line: the classic double pixel border
+    d.line((12, 204, w - 13, 204), fill=line, width=2)       # under the header
+    box(31, 243, w - 32, h - 40, 6, page, line, 2)           # the page area (the pages sit inside it)
+    return im
+
+
+def install_frame(art, ns):
+    """Replace the window picture with frame_art (same size, so every page keeps its place)."""
+    import base64
+    import io
+    w, h = art.BG_SIZE
+    im = frame_art(w, h, art.KEY_COLOR, ns["PARCH"], ns["GREYT"], "#6e6e6e")
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    art.BG_PNG = base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def dashed_line(parent, bg, color, width=280):
+    cv = tk.Canvas(parent, bg=bg, height=3, highlightthickness=0, bd=0)
+    cv.bind("<Configure>", lambda e: (cv.delete("all"), cv.create_line(0, 1, e.width, 1, fill=color, width=2, dash=(4, 3))))
+    return cv
+
+
+HEADER = {"title": (193, 30), "head": (82, 122), "bubble": (130, 92, 352, 152), "caption": (241, 122, 206),
+          "hide": (330, 18), "close": (350, 18)}
