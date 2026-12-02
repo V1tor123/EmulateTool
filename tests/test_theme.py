@@ -160,3 +160,18 @@ def test_macros_icon_is_used_in_the_menu_and_page():
     assert 'self.extra_icons["macros"] = ui_img(emulate_theme.macros_icon(56))' in src
     assert '("macros", "Macros", "macros")' in src
     assert "emulate_theme.macros_icon(40)" in src
+
+
+def test_mascot_becomes_the_navaran_head():
+    ns = dict(_namespace(), MASCOT_PNG="old", MASCOT_SCALE=0.64)
+    T.apply(_art(), ns)
+    im = _decode(ns["MASCOT_PNG"])
+    assert im.size == (48, 48) and ns["MASCOT_SCALE"] == 1.0
+    assert im.convert("RGBA").getpixel((24, 24))[:3] == T.HEAD_PALETTE["S"]
+
+
+def test_mascot_text_says_navaran():
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "CooldownIndicator.py"),
+               encoding="utf-8").read()
+    assert "Show the little Navaran while this window is hidden" in src
+    assert "Show the little Scroom" not in src

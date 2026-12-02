@@ -126,6 +126,11 @@ def apply(art_module, namespace):
     for name, col in (("CREAM", "#ffffff"), ("DIM", "#696969"), ("GREYT", "#9a9a9a"), ("BROWN", "#3c3c3c")):   # (BROWN = the text)
         if name in namespace:
             namespace[name] = col
+    if "MASCOT_PNG" in namespace:                             # the little figure shown while the window is hidden: the Navaran head
+        buf = io.BytesIO()
+        head_image(48).save(buf, "PNG")                       # (16 x 16 pixel art, 3x: shown at its own size, so it stays sharp)
+        namespace["MASCOT_PNG"] = base64.b64encode(buf.getvalue()).decode("ascii")
+        namespace["MASCOT_SCALE"] = 1.0
 
 
 # The Macros icon (Extras > Automation > Macros): the user's "Emblema Neon de Automação Orbital", 112 x 112.

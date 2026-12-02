@@ -20860,7 +20860,7 @@ class App:
         self.entry_row(inner, "Snarvindur (left click): seconds every snap spell is on cooldown after it", "snarv_snap_cd", float, w=56, h=24, wrap=230)
         self.entry_row(inner, "Cast Run: seconds the same spell can't be clicked again after a Cast Run (0 = no lock)", "cast_run_lock", float, w=56, h=24, wrap=230)
         self.entry_row(inner, "Game window title contains", "game_title", str, w=100, h=24, wrap=150)
-        self.check_row(inner, "Show the little Scroom while this window is hidden and the game isn't in front", "mascot_on", wrap=230)
+        self.check_row(inner, "Show the little Navaran while this window is hidden and the game isn't in front", "mascot_on", wrap=230)  # EMULATE
         for text, key, cast in (("Click grace near the end (sec)", "grace", float),
                                 ("Red box strength (0.1 - 1)", "opacity", float),
                                 ("Show tenths under (sec, 0 = off)", "tenths_under", float),
