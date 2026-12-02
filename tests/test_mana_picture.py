@@ -23,12 +23,34 @@ def test_grey_frame_rails_found():
     assert lya == 225 and lyb == 825
 
 
-def test_grey_frame_fit_scales_by_the_frame():
-    game = ((100, 101, 500, 899), (130, 131, 500, 899))        # the game's two rails on the screen
-    geo = CI.fit_mana(game, grey_frame_picture())
-    sx = 30.0 / (463 - 407)
-    assert abs(geo["w"] - 1000 * sx) < 0.01                    # the whole picture keeps its size relative to the frame
-    assert abs(geo["x"] - (100 - 407 * sx)) < 0.01             # and its frame lands on the game's frame
+GAME = ((100, 101, 500, 899), (130, 131, 500, 899))             # the game's two rails on the screen
+
+
+def _screen_y(geo, zone, pct):
+    return CI.pct_to_y(dict(geo, zone=zone), pct)
+
+
+def test_grey_frame_rails_centre_on_the_game_rails():
+    geo = CI.fit_mana(GAME, grey_frame_picture())
+    sx = geo["w"] / 1000.0
+    assert abs(geo["x"] + 412 * sx - 100.5) < 0.01              # left rail centre (407..417) on the game's left rail
+    assert abs(geo["x"] + 468 * sx - 130.5) < 0.01              # right rail centre (463..473) on the game's right rail
+
+
+def test_grey_frame_covers_the_whole_game_frame():
+    geo = CI.fit_mana(GAME, grey_frame_picture())
+    ref = CI.fit_mana(GAME, CI.default_mana_image())             # where the built-in picture's frame (= the game's) goes
+    sy = geo["h"] / 1000.0
+    assert abs(geo["y"] + 225 * sy - ref["y"]) < 0.01           # frame top on the game frame's top
+    assert abs(geo["y"] + 826 * sy - (ref["y"] + ref["h"])) < 0.01
+
+
+def test_grey_frame_100_and_0_match_the_built_in_picture():
+    img = CI.default_mana_image()
+    geo, ref = CI.fit_mana(GAME, grey_frame_picture()), CI.fit_mana(GAME, img)
+    zone = CI.mana_picture_zone(grey_frame_picture())
+    for pct in (100, 50, 0):
+        assert abs(_screen_y(geo, zone, pct) - _screen_y(ref, CI.DEFAULT_MANA["zone"], pct)) < 0.05, pct
 
 
 def test_grey_frame_inner_is_between_the_rails():
@@ -37,7 +59,9 @@ def test_grey_frame_inner_is_between_the_rails():
 
 
 def test_zone_of_picture_follows_the_frame():
-    assert CI.mana_picture_zone(grey_frame_picture()) == [0.225, 0.826]
+    z0, z1 = CI.DEFAULT_MANA["zone"]
+    assert CI.mana_picture_zone(grey_frame_picture()) == [round((225 + z0 * 601) / 1000.0, 4),
+                                                         round((225 + z1 * 601) / 1000.0, 4)]
 
 
 def test_zone_of_frameless_picture_is_default():
@@ -46,3 +70,41 @@ def test_zone_of_frameless_picture_is_default():
 
 def test_orange_default_picture_unchanged():
     assert CI.image_rails(CI.default_mana_image()) == ((4, 5, 2, 341), (36, 37, 2, 341))
+
+
+def game_screen():
+    """A screen with the game's mana bar: two orange rails (x 100-101 / 130-131, y 500..899) and its caps (the ornaments
+    above / below the rails, here 15 rows each, a bit wider than the rails)."""
+    rgb = np.full((1100, 400, 3), (90, 120, 60), dtype=np.uint8)          # grass
+    rgb[500:900, 100:102] = CI.RAIL
+    rgb[500:900, 130:132] = CI.RAIL
+    rgb[485:500, 97:135] = CI.RAIL
+    rgb[900:915, 97:135] = CI.RAIL
+    return rgb
+
+
+def test_game_frame_rows_include_the_caps():
+    assert CI.game_frame_rows(game_screen(), GAME[0], GAME[1]) == (485, 915)
+
+
+def test_game_frame_rows_without_caps_are_the_rails():
+    rgb = game_screen()
+    rgb[485:500] = (90, 120, 60)
+    rgb[900:915] = (90, 120, 60)
+    assert CI.game_frame_rows(rgb, GAME[0], GAME[1]) == (500, 900)
+
+
+def test_grey_frame_fits_the_measured_game_frame():
+    geo = CI.fit_mana(GAME, grey_frame_picture(), frame=(485, 915))
+    sy = geo["h"] / 1000.0
+    assert abs(geo["y"] + 225 * sy - 485) < 0.01
+    assert abs(geo["y"] + 826 * sy - 915) < 0.01
+
+
+def test_fit_zone_puts_100_and_0_on_the_game_lines():
+    img = grey_frame_picture()
+    geo = CI.fit_mana(GAME, img, frame=(485, 915))
+    zone = CI.mana_fit_zone(GAME, geo)
+    ref = CI.fit_mana(GAME, CI.default_mana_image())
+    for pct in (100, 50, 0):
+        assert abs(_screen_y(geo, zone, pct) - _screen_y(ref, CI.DEFAULT_MANA["zone"], pct)) < 0.05, pct

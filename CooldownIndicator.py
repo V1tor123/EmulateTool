@@ -97,7 +97,7 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7.2"  # EMULATE: upstream version + our revision
+APP_VERSION = "1.3.7.3"  # EMULATE: upstream version + our revision
 UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
 RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
@@ -5433,20 +5433,59 @@ def find_mana_bar(rgb):
 
 
 def image_rails(img):
+    return _image_rails_kind(img)[0]
+
+
+def _image_rails_kind(img):  # EMULATE: (rails, "colour" | "shape" | None)
     a = np.array(img.convert("RGBA")).astype(np.int16)
     mask = (a[..., 3] > 128) & (np.abs(a[..., :3] - np.array(RAIL)).sum(axis=2) <= 24)
     r = find_rails(mask, max(20, img.height // 4))
-    if r is None:                                                      # EMULATE: a frame of any colour (e.g. a grey one
-        r = find_rails(a[..., 3] >= 250, max(20, img.height // 4), max_w=16)  # EMULATE: next to a picture): its opaque rails
-    return r
+    if r is not None:
+        return r, "colour"
+    r = find_rails(a[..., 3] >= 250, max(20, img.height // 4), max_w=16)   # a frame of any colour (e.g. a grey one next
+    return (r, "shape") if r is not None else (None, None)                 # to a picture): its opaque rails
+
+
+def _frame_rows(img, rails):  # EMULATE
+    """(top, bottom + 1) of a custom frame: the visible rows between the outer edges of its two rails (caps included)."""
+    a = np.array(img.convert("RGBA"))[:, rails[0][0]:rails[1][1] + 1, 3] > 128
+    ys = np.where(a.any(axis=1))[0]
+    return int(ys.min()), int(ys.max()) + 1
 
 
 def mana_picture_zone(img):  # EMULATE
-    """Where 100% and 0% sit in a custom picture (fractions of its height): the top and bottom of its frame."""
-    r = image_rails(img)
-    if not r:
+    """Where 100% and 0% sit in a custom picture (fractions of its height). A frame of its own colour covers the game's
+    frame like the built-in picture does, so its lines are the built-in ones moved into its frame."""
+    r, kind = _image_rails_kind(img)
+    if kind != "shape":
         return [0.02, 0.98]
-    return [round(r[0][2] / float(img.height), 3), round((r[0][3] + 1) / float(img.height), 3)]
+    y0, y1 = _frame_rows(img, r)
+    return [round((y0 + z * (y1 - y0)) / float(img.height), 4) for z in DEFAULT_MANA["zone"]]
+
+
+def game_frame_rows(rgb, gl, gr, reach=60, gap=3):  # EMULATE
+    """(top, bottom + 1) of the game's mana-bar frame on a screenshot, caps included: the rows above / below the rails
+    that still have frame-coloured pixels between the rails (a few empty rows end it)."""
+    x0, x1 = max(0, int(gl[0]) - 6), min(rgb.shape[1], int(gr[1]) + 7)
+    def edge(y, step):
+        last, miss = y, 0
+        while miss <= gap and abs(y - last) <= reach + gap:
+            y += step
+            if not 0 <= y < rgb.shape[0]:
+                break
+            if _rail_mask(rgb[y:y + 1, x0:x1].astype(np.int16), 24).any():
+                last, miss = y, 0
+            else:
+                miss += 1
+        return last
+    return edge(int(gl[2]), -1), edge(int(gl[3]), 1) + 1
+
+
+def mana_fit_zone(game, geo):  # EMULATE
+    """The 100% / 0% lines (fractions of the picture) that put a fitted custom picture's lines on the game's own lines
+    (the ones the built-in picture uses)."""
+    ref = dict(fit_mana(game, default_mana_image()), zone=DEFAULT_MANA["zone"])
+    return [round((pct_to_y(ref, p) - geo["y"]) / float(geo["h"]), 4) for p in (100, 0)]
 
 
 def mana_inner(img):
@@ -5457,10 +5496,20 @@ def mana_inner(img):
     return 0.1, 0.75
 
 
-def fit_mana(game, img):
+def fit_mana(game, img, frame=None):  # EMULATE: frame = the game frame's measured (top, bottom + 1), caps included
     """Place the whole picture so its frame sits exactly on the game's frame. game / picture rails as from
     find_rails. A picture without a frame of its own is stretched over the game frame instead."""
-    (gl, gr), ir = game, image_rails(img)
+    (gl, gr), (ir, kind) = game, _image_rails_kind(img)
+    if kind == "shape":                                        # EMULATE: a frame of its own colour and thickness: its rail
+        il, irr = ir                                           # EMULATE: centres on the game's rails, its whole height over
+        ref = fit_mana(game, default_mana_image())             # EMULATE: the game's frame (where the built-in picture goes)
+        ccl, ccr = (il[0] + il[1]) / 2.0, (irr[0] + irr[1]) / 2.0
+        gcl, gcr = (gl[0] + gl[1]) / 2.0, (gr[0] + gr[1]) / 2.0
+        sx = (gcr - gcl) / (ccr - ccl)
+        y0, y1 = _frame_rows(img, ir)
+        top, bot = frame if frame else (ref["y"], ref["y"] + ref["h"])
+        sy = (bot - top) / float(y1 - y0)
+        return {"x": gcl - ccl * sx, "y": top - y0 * sy, "w": img.width * sx, "h": img.height * sy}
     if ir:
         il, irr = ir
         sx = (gr[0] - gl[0]) / float(irr[0] - il[0])
@@ -14809,6 +14858,7 @@ class App:
                     r = find_mana_bar(rgb)
                     if r:
                         found = (mon, r)
+                        found_rgb = rgb  # EMULATE
                         break
         finally:
             self._restore_root()
@@ -14818,8 +14868,13 @@ class App:
             return
         mon, (gl, gr) = found
         shift = lambda r: (r[0] + mon["left"], r[1] + mon["left"], r[2] + mon["top"], r[3] + mon["top"])
-        geo = fit_mana((shift(gl), shift(gr)), self.mana_image())
+        custom = bool(self.cfg["mana"].get("image")) and _image_rails_kind(self.mana_image())[1] == "shape"  # EMULATE
+        ft, fb = game_frame_rows(found_rgb, gl, gr) if custom else (0, 0)  # EMULATE: the game frame's caps, measured
+        geo = fit_mana((shift(gl), shift(gr)), self.mana_image(),
+                       frame=(ft + mon["top"], fb + mon["top"]) if custom else None)  # EMULATE
         self.cfg["mana"].update({k: round(v, 1) for k, v in geo.items()})
+        if custom:  # EMULATE: 100% / 0% on the game's own lines
+            self.cfg["mana"]["zone"] = mana_fit_zone((shift(gl), shift(gr)), {k: round(v, 1) for k, v in geo.items()})
         save_cfg(self.cfg)
         self.mana_fill_entries()
         self.mana_ov.sig = None
