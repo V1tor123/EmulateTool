@@ -10,8 +10,8 @@ RLAT_URL = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-As
 
 
 def test_version():
-    assert CI.APP_VERSION == "1.3.7.11"
-    assert CI.parse_version(CI.APP_VERSION) == (1, 3, 7, 11)
+    assert CI.APP_VERSION == "1.3.7.12"
+    assert CI.parse_version(CI.APP_VERSION) == (1, 3, 7, 12)
 
 
 def test_update_link():

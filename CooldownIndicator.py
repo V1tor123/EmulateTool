@@ -97,7 +97,7 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7.11"  # EMULATE: upstream version + our revision
+APP_VERSION = "1.3.7.12"  # EMULATE: upstream version + our revision
 UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
 RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
