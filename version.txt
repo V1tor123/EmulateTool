@@ -1,5 +1,5 @@
-version=1.3.7.11
-notes=Tela de loading na atualizacao, Navaran mais vivo, cor das moedinhas de dash
-note=Tela de loading na atualizacao, Navaran mais vivo, cor das moedinhas de dash
-exe_sha256=e0d67b2acfca86d89bb476da67ebbcf390cc0eebd1b2a214aaaf480337133829
+version=1.3.7.12
+notes=Auto Bard de volta (desligado por padrao)
+note=Auto Bard de volta (desligado por padrao)
+exe_sha256=d9c15fd77160c555a6dbba506f95a16be0b3e16f6c00b7cdcf2623de67a03ca2
 exe_url=https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe
