@@ -32,6 +32,7 @@ Extras > Automation > **Macros** > **Import .ahk**: cada hotkey do seu script de
 - As teclas e cliques da macro contam pros cooldowns (igual a um script AHK).
 - Cada um importa as suas: macros **não vão** no código de compartilhar perfil.
 - Linha que o importador não entende aparece num aviso antes de você adicionar.
+- Botão **Edit** em cada macro: edite os passos (tecla, espera, clique, autoclick), mude a ordem ou apague, sem precisar do .ahk.
 
 ## House (vida dos housemates)
 
@@ -84,6 +85,7 @@ O passo a passo pra publicar uma versão nova e pra puxar as atualizações do R
 ## O que mudou em relação ao original
 
 - Tema "Pure White Navaran" (`emulate_theme.py`): tudo em branco e cinza claro, contornos em cinza suave e o rosto do Navaran branco e neutro no topo. As cores de ligado/desligado continuam iguais.
+- Interface pixel art: janela de cantos cortados, o Navaran "vivo" no topo (pisca, dorme quando o jogo não está na frente e fala num balão) e a janela abre do tamanho da sua tela (~70% da altura).
 - Macros: importe seus scripts de AutoHotkey em Extras > Automation > Macros (veja "Macros" abaixo).
 - Instant Menu aceita Mouse 3/4/5.
 - Nome Emulate Tool e atualizações deste repositório. Uma configuração copiada do RLAT é trocada sozinha pra cá.
