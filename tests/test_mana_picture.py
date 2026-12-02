@@ -108,3 +108,33 @@ def test_fit_zone_puts_100_and_0_on_the_game_lines():
     ref = CI.fit_mana(GAME, CI.default_mana_image())
     for pct in (100, 50, 0):
         assert abs(_screen_y(geo, zone, pct) - _screen_y(ref, CI.DEFAULT_MANA["zone"], pct)) < 0.05, pct
+
+
+def test_frame_fractions_of_a_grey_frame():
+    assert CI.mana_frame_fractions(grey_frame_picture()) == [0.407, 0.225, 0.474]
+
+
+def test_frame_fractions_of_the_built_in_picture_is_none():
+    assert CI.mana_frame_fractions(CI.default_mana_image()) is None
+
+
+def test_percent_sits_right_above_the_frame_not_the_picture():
+    m = {"x": -200.0, "y": 600.0, "w": 600.0, "h": 760.0, "zone": [0.23, 0.82], "frame": [0.407, 0.225, 0.474]}
+    x, y, w, h = CI.pct_follow_rect(m)
+    centre = -200.0 + 600.0 * (0.407 + 0.474) / 2.0
+    assert abs((x + w / 2.0) - centre) < 0.01
+    assert abs((y + h) - (600.0 + 760.0 * 0.225 - 2.0)) < 0.01
+
+
+def test_percent_without_frame_unchanged():
+    m = {"x": 15.0, "y": 551.0, "w": 56.0, "h": 359.0, "zone": [0.0191, 0.9844]}
+    assert CI.pct_follow_rect(m) == (15.0 + 28.0 - 25.2, 551.0 - 22.0, 50.4, 20.0)
+
+
+def test_frame_survives_save_and_load(tmp_path, monkeypatch):
+    import json
+    f = tmp_path / "cfg.json"
+    f.write_text(json.dumps({"mana": {"x": 1, "y": 2, "w": 300, "h": 400, "image": "a.png", "zone": [0.2, 0.8],
+                                      "frame": [0.4, 0.2, 0.5]}}), encoding="utf-8")
+    monkeypatch.setattr(CI, "CONFIG_FILE", str(f))
+    assert CI.load_cfg()["mana"]["frame"] == [0.4, 0.2, 0.5]

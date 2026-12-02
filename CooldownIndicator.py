@@ -2214,6 +2214,11 @@ def clean_pctpos(d):
 
 def pct_follow_rect(m, w=None, h=20.0):
     """Where the mana % sits by default: centred right above the mana bar picture."""
+    fr = m.get("frame")
+    if fr:                                                  # EMULATE: a picture with space around its bar: above the bar's frame
+        bx, bw, top = m["x"] + m["w"] * fr[0], m["w"] * (fr[2] - fr[0]), m["y"] + m["h"] * fr[1]
+        w = max(40.0, bw * 0.9) if w is None else w
+        return (bx + bw / 2.0 - w / 2.0, top - h - 2.0, w, h)
     w = max(40.0, m["w"] * 0.9) if w is None else w
     return (m["x"] + m["w"] / 2.0 - w / 2.0, m["y"] - h - 2.0, w, h)
 
@@ -2721,6 +2726,9 @@ def load_cfg():
                                "w": float(data["mana"]["w"]), "h": float(data["mana"]["h"]),
                                "image": str(data["mana"].get("image", "")),
                                "zone": [float(data["mana"]["zone"][0]), float(data["mana"]["zone"][1])]}
+                fr_ = data["mana"].get("frame")  # EMULATE
+                if isinstance(fr_, list) and len(fr_) == 3 and all(isinstance(v, (int, float)) for v in fr_):  # EMULATE
+                    cfg["mana"]["frame"] = [float(v) for v in fr_]  # EMULATE
             cfg["decor"] = clean_decor(data.get("decor"))
             cfg["brew"] = clean_brew(data.get("brew"))
             cfg["sell"] = clean_sell(data.get("sell"))
@@ -5486,6 +5494,15 @@ def mana_fit_zone(game, geo):  # EMULATE
     (the ones the built-in picture uses)."""
     ref = dict(fit_mana(game, default_mana_image()), zone=DEFAULT_MANA["zone"])
     return [round((pct_to_y(ref, p) - geo["y"]) / float(geo["h"]), 4) for p in (100, 0)]
+
+
+def mana_frame_fractions(img):  # EMULATE
+    """[left, top, right] of a custom picture's own frame (fractions of the picture), or None (built-in / frameless / orange)."""
+    r, kind = _image_rails_kind(img)
+    if kind != "shape":
+        return None
+    y0, _ = _frame_rows(img, r)
+    return [round(r[0][0] / float(img.width), 4), round(y0 / float(img.height), 4), round((r[1][1] + 1) / float(img.width), 4)]
 
 
 def mana_inner(img):
@@ -14874,6 +14891,7 @@ class App:
                        frame=(ft + mon["top"], fb + mon["top"]) if custom else None)  # EMULATE
         self.cfg["mana"].update({k: round(v, 1) for k, v in geo.items()})
         if custom:  # EMULATE: 100% / 0% on the game's own lines
+            self.cfg["mana"]["frame"] = mana_frame_fractions(self.mana_image())  # EMULATE
             self.cfg["mana"]["zone"] = mana_fit_zone((shift(gl), shift(gr)), {k: round(v, 1) for k, v in geo.items()})
         save_cfg(self.cfg)
         self.mana_fill_entries()
@@ -15412,6 +15430,9 @@ class App:
         m = self.cfg["mana"]
         m["image"] = dest
         m["zone"] = mana_picture_zone(img)  # EMULATE (was [0.02, 0.98]: wrong for a picture with space around its bar)
+        m["frame"] = mana_frame_fractions(img)  # EMULATE
+        if m["frame"] is None:  # EMULATE
+            m.pop("frame")  # EMULATE
         m["w"] = round(m["h"] * img.width / float(img.height), 1)   # same height, the picture's own shape
         self._after_mana_picture()
         self.say("Picture loaded. Use 'Move / resize' (or Find bar) to fit it, and the two % lines to put "
@@ -15421,6 +15442,7 @@ class App:
         m = self.cfg["mana"]
         m["image"] = ""
         m["zone"] = list(DEFAULT_MANA["zone"])
+        m.pop("frame", None)  # EMULATE
         m["w"] = round(m["h"] * 56.0 / 346.0, 1)
         self._after_mana_picture()
         self.say("Built-in picture restored.", "Built-in picture")
