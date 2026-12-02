@@ -97,7 +97,7 @@ CONFIG_FILE = os.path.join(APP_DIR, "cooldown_indicator_config.json")
 # Put your link here once (a folder URL ending in "/") - for GitHub: https://raw.githubusercontent.com/NAME/REPO/main/
 # In that folder you publish: version.txt, CooldownIndicator.py (and Rogue.Lineage.Assist.Tool.exe for the exe users).
 # Leave it empty to switch the update button off. (Users can also type a link in Settings.)
-APP_VERSION = "1.3.7.15"  # EMULATE: upstream version + our revision
+APP_VERSION = "1.0.0"  # EMULATE: our own numbering (a port: it starts again at 1.0.0)
 UPDATE_BASE_URL = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"  # EMULATE
 RLAT_UPDATE_BASE = "https://raw.githubusercontent.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool/main/"  # EMULATE: a config copied from RLAT is moved to ours
 
@@ -3095,6 +3095,15 @@ def parse_release_info(text):
     return info
 
 
+def update_is_newer(remote, current=APP_VERSION):  # EMULATE
+    """newer_version, except that the old numbering (1.3.7.x, the original tool's version + ours, before the port started again at
+    1.0.0) is never newer for a 1.x.y copy: a bridge release that carries 1.0.0+ to the old copies doesn't make the new ones loop."""
+    pr, pc = parse_version(remote), parse_version(current)
+    if pr and pc and len(pr) == 4 and pr[:3] == (1, 3, 7) and len(pc) <= 3:
+        return False
+    return newer_version(remote, current)
+
+
 def check_for_update(base, current=APP_VERSION, fetch=None):
     """-> (info dict, True when it is newer than `current`). Raises UpdateError.
     A GitHub link asks GitHub's API for the latest release (one small call: version, notes, the exe and its checksum); when that isn't
@@ -3107,12 +3116,12 @@ def check_for_update(base, current=APP_VERSION, fetch=None):
     if repo:
         try:
             info = parse_release_info(fetch(f"https://api.github.com/repos/{repo[0]}/{repo[1]}/releases/latest", 400000).decode("utf-8", "replace"))
-            return info, newer_version(info["version"], current)
+            return info, update_is_newer(info["version"], current)  # EMULATE
         except UpdateError:
             pass
     raw = fetch(update_urls(base, {})["info"], 40000)
     info = parse_update_info(raw.decode("utf-8", "replace"))
-    return info, newer_version(info["version"], current)
+    return info, update_is_newer(info["version"], current)  # EMULATE
 
 
 def _check_sha(data, info, key):
@@ -13284,6 +13293,8 @@ GREEN_BOX = "#a3d484"                      # M2 box: M1 and M2 DON'T share; name
 import emulate_theme  # EMULATE
 import emulate_ui  # EMULATE: pixel-art look (cut corners, living banner, macro editor)
 import emulate_falas  # EMULATE: what the Navaran says (emulate_falas.json) and when
+import emulate_i18n  # EMULATE: the tool in Brazilian Portuguese (translated when shown; the English texts here stay)
+emulate_i18n.instalar()
 emulate_theme.apply(ART, globals())  # EMULATE: Navaran "Pantano" theme (art + colours above, and PARCH / GREYT / BROWN)
 emulate_ui.install_frame(ART, globals())  # EMULATE: the pixel-art window (cut corners, no parchment)
 
@@ -13880,6 +13891,7 @@ class PixBtn(tk.Frame):
         self.command = command
         self.lbl = tk.Label(self, text=text, font=font, bg=TAN, fg=BROWN, cursor="hand2", bd=0)
         self.lbl.place(x=bd, y=bd, width=w - 2 * bd, height=h - 2 * bd)
+        emulate_i18n.fit(self.lbl, font, w - 2 * bd - 4, h - 2 * bd)  # EMULATE: a longer Portuguese text gets a smaller font, never cut
         self.on = False                                   # (white = switched on, see set_on)
         self.lbl.bind("<Enter>", lambda e: self.lbl.config(bg="#ffffff" if self.on else TAN_HI))
         self.lbl.bind("<Leave>", lambda e: self.lbl.config(bg="#ffffff" if self.on else TAN))
@@ -14170,13 +14182,13 @@ class App:
         tab_font = self.fs                       # smaller text until all five tab names fit on the strip
         for drop in range(1, 6):
             fnt = tkfont.Font(root=r, family=self.family, size=-max(7, px - drop))
-            widths = [fnt.measure(t) for _, t in TABS]
+            widths = [fnt.measure(emulate_i18n.tr_aba(t)) for _, t in TABS]  # EMULATE: the Portuguese names
             tab_font = (self.family, -max(7, px - drop))
             if sum(w + 8 for w in widths) + TABS_GAP * (len(widths) - 1) <= TABS_X1 - TABS_X0:
                 break
         for (key, text), (x0, x1) in zip(TABS, tab_layout(widths, [k for k, _ in TABS].index("extras"))):
             rect = cv.create_rectangle(x0, 213, x1, 236, fill=TAN, outline="", tags=("tab",))
-            txt = cv.create_text((x0 + x1) // 2, 225, text=text, font=tab_font, fill=BROWN, tags=("tab",))
+            txt = cv.create_text((x0 + x1) // 2, 225, text=emulate_i18n.tr_aba(text), font=tab_font, fill=BROWN, tags=("tab",))  # EMULATE
             self.tab_rect[key] = rect
             for it in (rect, txt):
                 cv.tag_bind(it, "<Button-1>", lambda e, k=key: self.select_tab(k))
@@ -19615,7 +19627,7 @@ class App:
         for name, lbl in list(self.brew_seen.items()):
             txt = "< Seen" if name in have else ""
             try:
-                if lbl.cget("text") != txt:
+                if lbl.cget("text") != emulate_i18n.tr(txt):  # EMULATE (the label shows the Portuguese)
                     lbl.config(text=txt)
             except Exception:
                 pass
@@ -19810,7 +19822,7 @@ class App:
         for name, lbl in list(getattr(self, "sell_seen", {}).items()):
             txt = "< Seen" if name in have else ""
             try:
-                if lbl.cget("text") != txt:
+                if lbl.cget("text") != emulate_i18n.tr(txt):  # EMULATE (the label shows the Portuguese)
                     lbl.config(text=txt)
             except Exception:
                 pass
@@ -22448,10 +22460,10 @@ class App:
         self.disconnect_tick(time.time())
         self.hp_status_tick(time.time())
         self.mana_status_tick(time.time())
-        if txt != self.armed_lbl.cget("text"):
+        if emulate_i18n.tr(txt) != self.armed_lbl.cget("text"):  # EMULATE
             self.armed_lbl.config(text=txt)
         lt = "Last used: " + (self.tracker.last_text(now) or "-")
-        if lt != self.last_lbl.cget("text"):
+        if emulate_i18n.tr(lt) != self.last_lbl.cget("text"):  # EMULATE
             self.last_lbl.config(text=lt)
         if self.confirm_delete_until and now > self.confirm_delete_until:
             self.confirm_delete_until = 0.0

@@ -26,7 +26,7 @@ O programa lê o que aparece na tela e o que você aperta no teclado e no mouse,
 
 ## Macros
 
-Extras > Automation > **Macros** > **Import .ahk**: cada hotkey do seu script de AutoHotkey vira uma macro do perfil ativo (Send, `{tecla down}` / `{tecla up}`, Click, Sleep / HyperSleep e o autoclick com `SetTimer`). Não precisa ter o AutoHotkey instalado.
+Extras > Automação > **Macros** > **Importar .ahk**: cada hotkey do seu script de AutoHotkey vira uma macro do perfil ativo (Send, `{tecla down}` / `{tecla up}`, Click, Sleep / HyperSleep e o autoclick com `SetTimer`). Não precisa ter o AutoHotkey instalado.
 
 - Só rodam com o Roblox na frente e param com o chat aberto.
 - As teclas e cliques da macro contam pros cooldowns (igual a um script AHK).
@@ -36,7 +36,7 @@ Extras > Automation > **Macros** > **Import .ahk**: cada hotkey do seu script de
 
 ## House (vida dos housemates)
 
-Extras > House Stuff. Crie uma house, aperte "Make invite code" e mande o código. Seu amigo digita em "Join a house".
+Extras > House. Crie uma house, aperte "Criar código de convite" e mande o código. Seu amigo digita em "Entrar numa house".
 
 - A vida, os buffs e o tempo de poção dos housemates aparecem em cima da sua barra de mana enquanto a sua barra de vida estiver na tela. Se a barra de alguém não for encontrada, essa pessoa fica escondida.
 - **Não precisa de servidor.** A house conversa por **servidores MQTT públicos e gratuitos** (`broker.emqx.io`, `broker.hivemq.com`, `mqtt.eclipseprojects.io`). Tudo é criptografado com a chave da própria house, mas o servidor público ainda consegue ver o seu **IP** e que você está conectado. **É recomendado usar VPN.** O programa mostra esse aviso na primeira vez que você abre o House Setup.
@@ -52,7 +52,7 @@ Extras > House Stuff. Crie uma house, aperte "Make invite code" e mande o códig
 2. Abra. Ele pede permissão de administrador, porque precisa ver as teclas e os cliques.
    - Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informações" e depois em "Executar assim mesmo" (aparece porque o programa não é assinado).
 3. Abra o Rogue Lineage em tela cheia ou janela sem borda. O foco é **1920x1080** e **2560x1440**.
-4. Aperte **F2** pra ele achar a sua hotbar e use a aba Mana Overlay pra achar a sua barra de mana.
+4. Aperte **F2** pra ele achar a sua hotbar e use a aba Mana pra achar a sua barra de mana.
 
 As configurações ficam salvas do lado do exe, em `cooldown_indicator_config.json`. Deixe o exe numa pasta só dele.
 
@@ -60,9 +60,9 @@ As configurações ficam salvas do lado do exe, em `cooldown_indicator_config.js
 
 ## Atualizar
 
-Settings > "Check for updates" > "Update now". Ele baixa a versão nova deste repositório, confere o checksum do arquivo e reinicia sozinho. As suas configurações não são mexidas.
+Configurações > "Procurar atualizações" > "Atualizar agora". Ele baixa a versão nova deste repositório, confere o checksum do arquivo e reinicia sozinho. As suas configurações não são mexidas.
 
-As versões seguem o número do original + um número nosso: `1.3.7.1` = baseado no RLAT 1.3.7, primeira versão do Emulate Tool.
+O Emulate Tool é um port do RLAT 1.3.7 e tem numeração própria, que começou de novo em `1.0.0` (a primeira versão em português). As versões antigas `1.3.7.x` eram as de teste, antes da tradução.
 
 ## Rodar pelo código
 
@@ -86,7 +86,7 @@ O passo a passo pra publicar uma versão nova e pra puxar as atualizações do R
 
 - Tema "Pure White Navaran" (`emulate_theme.py`): tudo em branco e cinza claro, contornos em cinza suave e o rosto do Navaran branco e neutro no topo. As cores de ligado/desligado continuam iguais.
 - Interface pixel art: janela de cantos cortados, o Navaran "vivo" no topo (pisca, dorme quando o jogo não está na frente e fala num balão) e a janela abre do tamanho da sua tela (~70% da altura).
-- Macros: importe seus scripts de AutoHotkey em Extras > Automation > Macros (veja "Macros" abaixo).
+- Macros: importe seus scripts de AutoHotkey em Extras > Automação > Macros (veja "Macros" abaixo).
 - Instant Menu aceita Mouse 3/4/5.
 - Nome Emulate Tool e atualizações deste repositório. Uma configuração copiada do RLAT é trocada sozinha pra cá.
 - Kit de build completo (`find_tcl.py`, ícone, gerador do `version.txt`) e testes automáticos em `tests/`.
