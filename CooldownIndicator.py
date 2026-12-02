@@ -16527,6 +16527,7 @@ class App:
     def build_extras_menu(self, f):
         big = (self.family, -(UI_FONT_PX + 6))
         self.extra_icons = {k: ui_img(_img(v)) for k, v in EXTRA_ICONS.items()}      # (kept alive here)
+        self.extra_icons["macros"] = ui_img(emulate_theme.macros_icon(56))  # EMULATE: the Macros icon
         self.other_menu_icon = ui_img(_img(CHECK_ICONS["other"]))
         for i, (key, text) in enumerate((("auto", "Automation"), ("dash", "Dash/PB CD"), ("rc", "Race/Class"), ("inv", "Inventory"), ("kbbinds", "Keybinds"), ("house", "House Stuff"), ("other", "Other Stuff"))):
             row = tk.Frame(f, bg=PARCH)
@@ -16537,7 +16538,11 @@ class App:
     # ---------- EMULATE: Extras > Automation > Macros ----------
     def build_macros(self, f):
         self.back_button(f, "auto")
-        self.label(f, "Macros", font=(self.family, -(UI_FONT_PX + 6))).pack(fill="x", padx=12, pady=(8, 0))
+        head = tk.Frame(f, bg=PARCH)
+        head.pack(fill="x", padx=12, pady=(8, 0))
+        self.macros_head_icon = ui_img(emulate_theme.macros_icon(40))
+        tk.Label(head, image=self.macros_head_icon, bg=PARCH, bd=0).pack(side="left")
+        self.label(head, "Macros", font=(self.family, -(UI_FONT_PX + 6))).pack(side="left", padx=(8, 0))
         box, p = self.panel(f, "Macros")
         box.pack(fill="x", padx=6, pady=6)
         self.label(p, "Import an AutoHotkey combo script (.ahk / .txt): every hotkey in it becomes a macro of the profile you are on. "
@@ -16670,7 +16675,7 @@ class App:
         big = (self.family, -(UI_FONT_PX + 6))
         self.label(f, "Automation", font=big).pack(fill="x", padx=12, pady=(8, 0))
         for i, (key, text, icon) in enumerate((("snap", "Snap Trainer", "snap"), ("brew", "Alchemy/Smith", "brew"), ("sell", "Appraise Sell", "sell"), ("dayfarm", "Day Farm", "dayfarm"),
-                                              ("macros", "Macros", "kbbinds"))):  # EMULATE: Macros
+                                              ("macros", "Macros", "macros"))):  # EMULATE: Macros
             row = tk.Frame(f, bg=PARCH)
             row.pack(fill="x", padx=12, pady=(10 if i == 0 else 6, 0))
             tk.Label(row, image=self.extra_icons[icon], bg=PARCH, bd=0, width=62).pack(side="left")

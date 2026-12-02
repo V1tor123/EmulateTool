@@ -118,3 +118,17 @@ def test_head_image():
     assert im.getpixel((0, 0))[3] == 0
     c = im.getpixel((37, 37))
     assert c[3] == 255 and c[:3] in ((0xb8, 0x91, 0x5c), (0x0d, 0x0d, 0x0b))
+
+
+def test_macros_icon():
+    im = T.macros_icon(56)
+    assert im.mode == "RGBA" and im.size == (56, 56)
+    assert im.getpixel((0, 0))[3] == 0 and im.getpixel((28, 28))[3] >= 240
+
+
+def test_macros_icon_is_used_in_the_menu_and_page():
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "CooldownIndicator.py"),
+               encoding="utf-8").read()
+    assert 'self.extra_icons["macros"] = ui_img(emulate_theme.macros_icon(56))' in src
+    assert '("macros", "Macros", "macros")' in src
+    assert "emulate_theme.macros_icon(40)" in src
