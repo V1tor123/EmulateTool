@@ -2972,16 +2972,22 @@ def _alt_github_url(url):
     return f"https://github.com/{m.group(1)}/{m.group(2)}/raw/{m.group(3)}/{m.group(4)}" if m else None
 
 
-def _fetch_once(url, limit, timeout):
+def _fetch_once(url, limit, timeout, progress=None):  # EMULATE: progress(done, total) while it downloads
     req = urllib.request.Request(_https(url), headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
                                                         "Accept": "*/*", "Accept-Encoding": "identity"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         buf = bytearray()
+        try:  # EMULATE
+            total = int((getattr(r, "headers", None) or {}).get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            total = 0
         while True:
             chunk = r.read(1 << 16)
             if not chunk:
                 break
             buf += chunk
+            if progress is not None:  # EMULATE
+                progress(len(buf), max(total, len(buf)))
             if len(buf) > limit:
                 raise UpdateError("The download is far bigger than expected - cancelled.")
         return bytes(buf)
@@ -2995,7 +3001,7 @@ def _transient(ex):
     return isinstance(ex, (OSError, TimeoutError, http.client.HTTPException))
 
 
-def fetch_url(url, limit, timeout=30, tries=4, sleep=time.sleep):
+def fetch_url(url, limit, timeout=30, tries=4, sleep=time.sleep, progress=None):  # EMULATE: progress
     """Download up to `limit` bytes from an https link. A busy server (HTTP 5xx like '504 Gateway Time-out', 429), a timeout or a
     dropped connection is tried again (waits 3, 6, 12 s) and then once more from GitHub's other address of the same file."""
     urls = [url] + ([_alt_github_url(url)] if _alt_github_url(url) else [])
@@ -3003,7 +3009,7 @@ def fetch_url(url, limit, timeout=30, tries=4, sleep=time.sleep):
     for u in urls:
         for n in range(tries):
             try:
-                return _fetch_once(u, limit, timeout)
+                return _fetch_once(u, limit, timeout, progress)  # EMULATE
             except UpdateError:
                 raise
             except Exception as ex:
@@ -3155,23 +3161,31 @@ def install_exe(data, exe_path):
         raise
 
 
-def run_update(base, frozen, target, fetch=None):
+def run_update(base, frozen, target, fetch=None, progress=None):  # EMULATE: progress(stage, done, total) for the loading window
     """Download + check + install the newest version. Returns the new version text. Raises UpdateError."""
     fetch = fetch or fetch_url
     base = normalize_update_base(base)  # EMULATE
+    step = progress or (lambda *a: None)  # EMULATE
+    step("check")  # EMULATE
     info, newer = check_for_update(base, fetch=fetch)
     if not newer:
         raise UpdateError("You already have the newest version.")
     urls = update_urls(base, info)
     _https(urls["exe"] if frozen else urls["script"])          # (a script_url / exe_url in version.txt must be https too)
     try:
+        step("download", 0, 0)  # EMULATE
+        got = lambda d, t: step("download", d, t)  # EMULATE
         if frozen:
-            data = fetch(urls["exe"], UPDATE_MAX_EXE, 120)
+            data = fetch(urls["exe"], UPDATE_MAX_EXE, 120, progress=got)  # EMULATE: progress
+            step("verify")  # EMULATE
             verify_exe(data, info)
+            step("install")  # EMULATE
             install_exe(data, target)
         else:
-            data = fetch(urls["script"], UPDATE_MAX_SCRIPT, 60)
+            data = fetch(urls["script"], UPDATE_MAX_SCRIPT, 60, progress=got)  # EMULATE: progress
+            step("verify")  # EMULATE
             verify_script(data, info)
+            step("install")  # EMULATE
             install_script(data, target)
     except UpdateError:
         raise
@@ -20392,6 +20406,9 @@ class App:
             self.q.put(("gank_hook", ok, "Gank ping sent" if ok else msg))
         threading.Thread(target=work, daemon=True).start()
 
+    def tool_focused(self):  # EMULATE: the Emulate Tool window is the active one (the Navaran stays awake)
+        return emulate_ui.tool_focused(self.root)
+
     def macro_key(self, name, up=False):  # EMULATE
         """A key of a macro: the hotbar / known keys like the rest of the tool, any other one by its US-place virtual key."""
         if name in SEND_VK:
@@ -20990,10 +21007,12 @@ class App:
         self._upd_busy = True
         self.upd_set("Downloading the update... (the program keeps working)", show=())
         frozen, target = self._upd_target()
+        self.upd_win = emulate_ui.UpdateWindow(self, (PARCH, BROWN, GREYT, "#ffffff"), (self.f, self.fs), ui_img)  # EMULATE: loading window
 
         def work():
             try:
-                self.q.put(("update_done", run_update(base, frozen, target), None))
+                self.q.put(("update_done", run_update(base, frozen, target,  # EMULATE: progress
+                                                      progress=lambda st, d=0, t=0: self.q.put(("upd_prog", st, d, t))), None))
             except UpdateError as ex:
                 self.q.put(("update_done", None, str(ex)))
             except Exception as ex:
@@ -21002,6 +21021,12 @@ class App:
 
     def on_update_done(self, version, err):
         self._upd_busy = False
+        _uw = getattr(self, "upd_win", None)  # EMULATE: the loading window
+        if _uw is not None:
+            if err:
+                _uw.fail(err)
+            else:
+                _uw.set("restart" if self.cfg["settings"].get("update_auto_restart", True) else "done")
         if err:
             self.upd_set(err, show=("check", "update") if self.upd_info else ("check",))
             self.say(err)
@@ -21374,6 +21399,11 @@ class App:
             return
         if kind == "update_checked":
             self.on_update_checked(item[1], item[2], item[3])
+            return
+        if kind == "upd_prog":  # EMULATE: the loading window follows the update
+            _uw = getattr(self, "upd_win", None)
+            if _uw is not None:
+                _uw.set(item[1], item[2], item[3])
             return
         if kind == "update_done":
             self.on_update_done(item[1], item[2])

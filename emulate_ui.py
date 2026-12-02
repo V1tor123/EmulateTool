@@ -49,19 +49,127 @@ class Banner:
             return "Zzz... (game not in front)"
         return cap
 
+    @staticmethod
+    def awake(app):
+        """Awake while the game OR the Emulate Tool window is in front (you are looking at it); asleep otherwise."""
+        for name in ("game_focused", "tool_focused"):
+            try:
+                if getattr(app, name)():
+                    return True
+            except Exception:
+                pass
+        return False
+
     def tick(self, now):
-        try:
-            awake = bool(self.app.game_focused())
-        except Exception:
-            awake = True
+        awake = self.awake(self.app)
         if not self.next_blink:
-            self.next_blink = now + random.uniform(2.5, 6.0)
+            self.next_blink = now + random.uniform(2.0, 5.0)
         if awake and now >= self.next_blink:
-            self.blink_until, self.next_blink = now + 0.14, now + random.uniform(2.5, 6.0)
-        mood = "sleep" if not awake else ("blink" if now < self.blink_until else "open")
+            self.blinks = [(now, now + 0.16)]
+            if random.random() < 0.25:                                     # sometimes a double blink
+                self.blinks.append((now + 0.30, now + 0.44))
+            self.next_blink = now + random.uniform(2.0, 5.0)
+        shut = any(a <= now < b for a, b in getattr(self, "blinks", ()))
+        mood = "sleep" if not awake else ("blink" if shut else "open")
         if mood != self.mood:
             self.mood = mood
             self.cv.itemconfigure(self.head_item, image=self.faces[mood])
+
+
+def tool_focused(root):
+    try:
+        return root.focus_displayof() is not None
+    except Exception:
+        return False
+
+
+# ---------- the loading window while the program updates itself ----------
+STAGES = {"check": (0.05, "Checking for the newest version..."), "download": (0.10, "Downloading..."),
+          "verify": (0.90, "Checking the file (checksum)..."), "install": (0.95, "Installing..."),
+          "restart": (1.0, "Restarting with the new version..."), "done": (1.0, "Updated! Restart to use it.")}
+
+
+def update_text(stage, done=0, total=0):
+    if stage == "download" and total:
+        return "Downloading %.1f / %.1f MB (%d%%)" % (done / 1e6, total / 1e6, int(round(100.0 * done / total)))
+    return STAGES.get(stage, (0, str(stage)))[1]
+
+
+def update_fraction(stage, done=0, total=0):
+    if stage == "download":
+        return 0.10 + 0.78 * (done / float(total) if total else 0.0)
+    return STAGES.get(stage, (0.0, ""))[0]
+
+
+class UpdateWindow:
+    """A small pixel-art window over the tool while it updates: the Navaran, a block progress bar and what it is doing."""
+    W, H, BLOCKS = 320, 150, 20
+
+    def __init__(self, app, colors, fonts, ui_img):
+        self.app = app
+        self.page, self.text, self.line, self.box = colors
+        self.f, self.fs = fonts
+        root = app.root
+        top = self.top = tk.Toplevel(root)
+        top.overrideredirect(True)
+        top.attributes("-topmost", True)
+        top.configure(bg=self.line)
+        try:
+            x = root.winfo_rootx() + (root.winfo_width() - self.W) // 2
+            y = root.winfo_rooty() + 220
+        except Exception:
+            x, y = 200, 200
+        top.geometry(f"{self.W}x{self.H}+{max(0, x)}+{max(0, y)}")
+        body = tk.Frame(top, bg=self.page)
+        body.pack(fill="both", expand=True, padx=3, pady=3)
+        chamfer(top, self.page, 5)
+        self.faces = {m: ui_img(emulate_theme.head_image(48, m)) for m in ("open", "blink")}
+        row = tk.Frame(body, bg=self.page)
+        row.pack(fill="x", padx=12, pady=(12, 4))
+        self.face = tk.Label(row, image=self.faces["open"], bg=self.page, bd=0)
+        self.face.pack(side="left")
+        tk.Label(row, text="UPDATING", font=(self.f[0], -16, "bold"), bg=self.page, fg=self.text).pack(side="left", padx=12)
+        self.bar = tk.Canvas(body, width=self.W - 30, height=18, bg=self.page, highlightthickness=0, bd=0)
+        self.bar.pack(padx=12, pady=(6, 4))
+        self.msg = tk.Label(body, text="", font=self.fs, bg=self.page, fg=self.text)
+        self.msg.pack(padx=12)
+        self.closed = False
+        self.set("check")
+        self._blink()
+
+    def _blink(self):
+        if self.closed:
+            return
+        self.face.config(image=self.faces["blink"])
+        self.top.after(160, lambda: (not self.closed) and self.face.config(image=self.faces["open"]))
+        self.top.after(random.randint(1800, 4000), self._blink)
+
+    def set(self, stage, done=0, total=0):
+        if self.closed:
+            return
+        frac = max(0.0, min(1.0, update_fraction(stage, done, total)))
+        cv, n = self.bar, self.BLOCKS
+        cv.delete("all")
+        w = (self.W - 30) / float(n)
+        cv.create_rectangle(1, 1, self.W - 31, 17, outline=self.line, width=2)
+        for i in range(int(round(frac * n))):                      # pixel blocks fill the bar
+            x0 = 4 + i * w
+            cv.create_rectangle(x0, 4, x0 + w - 3, 14, fill=self.text, outline="")
+        self.msg.config(text=update_text(stage, done, total), fg=self.text)
+
+    def fail(self, err):
+        if self.closed:
+            return
+        self.msg.config(text=str(err)[:60], fg="#a03030")
+        self.top.after(5000, self.close)
+
+    def close(self):
+        if not self.closed:
+            self.closed = True
+            try:
+                self.top.destroy()
+            except Exception:
+                pass
 
 
 # ---------- the window fits the screen ----------
