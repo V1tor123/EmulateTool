@@ -64,7 +64,7 @@ def test_check_for_update_accepts_repo_page_link():
 
     def fake_fetch(url, limit, *a):
         asked.append(url)
-        return b'{"tag_name": "v1.3.7.9", "assets": []}'
+        return b'{"tag_name": "v9.9.9.9", "assets": []}'
     info, newer = CI.check_for_update("https://github.com/V1tor123/EmulateTool.git", fetch=fake_fetch)
     assert asked[0] == "https://api.github.com/repos/V1tor123/EmulateTool/releases/latest"
-    assert info["version"] == "1.3.7.9" and newer
+    assert info["version"] == "9.9.9.9" and newer
