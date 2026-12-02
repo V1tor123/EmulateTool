@@ -7474,12 +7474,17 @@ class Seller(Brewer):
                 self.on_stop(self.count, why)
 
 
-def same_picture(a, b, tol=14.0):  # EMULATE: Day Farm: is the screen around the Play button unchanged (still the menu)?
+def play_text_same(ref, cur):  # EMULATE: Day Farm: is the menu's PLAY text still there (the menu's background moves: only the text counts)
+    """ref / cur: small pictures around the Play button. The white text pixels of ref must still be white in cur. A ref without
+    enough white (no text in it) falls back to the whole picture being nearly the same."""
     try:
-        a, b = np.asarray(a, dtype=np.float32), np.asarray(b, dtype=np.float32)
+        a, b = np.asarray(ref, dtype=np.int16), np.asarray(cur, dtype=np.int16)
         if a.shape != b.shape or a.size == 0:
             return False
-        return float(np.abs(a - b).mean()) <= tol
+        text = a.min(axis=2) >= 200
+        if int(text.sum()) < 25:
+            return float(np.abs(a - b).mean()) <= 14.0
+        return float((b.min(axis=2)[text] >= 170).mean()) >= 0.75
     except Exception:
         return False
 
@@ -7639,7 +7644,7 @@ class DayFarmer(Brewer):
         if self.menu_ref is None:
             return None
         cur = self._snap()
-        return None if cur is None else same_picture(self.menu_ref, cur)
+        return None if cur is None else play_text_same(self.menu_ref, cur)
 
     def _out_for_sure(self, timeout):
         """At the menu: the health bar gone OUT_HOLD seconds AND (once the menu's picture is known) the Play button there."""
@@ -7676,11 +7681,11 @@ class DayFarmer(Brewer):
                 t += 1.0
                 if ref is not None and self.menu_ref is None:
                     cur = self._snap()
-                    if cur is not None and not same_picture(ref, cur):
+                    if cur is not None and not play_text_same(ref, cur):
                         self.menu_ref = ref                  # (the click changed the screen: that picture WAS the menu)
                 if ref is not None and t >= self.PLAY_RETRY:
                     cur = self._snap()
-                    still = still + 1.0 if (cur is not None and same_picture(ref, cur)) else 0.0
+                    still = still + 1.0 if (cur is not None and play_text_same(ref, cur)) else 0.0
                     if still >= 3.0:                     # the Play button is still there: the click didn't take
                         retry = True
                         break
@@ -7692,7 +7697,7 @@ class DayFarmer(Brewer):
             self._alert("play", "Day Farm: the game took too long to load - taking the character back out and stopping.")
             self._to_menu()
             raise _BrewStop("the game loaded too late (after %d s) - the character was taken back out" % int(self.load_timeout))
-        if self._menu_pic() is False or (ref is not None and self._snap() is not None and not same_picture(ref, self._snap())):
+        if self._menu_pic() is False or (ref is not None and self._snap() is not None and not play_text_same(ref, self._snap())):
             # the Play button is gone but no health bar was seen: maybe IN the game with the bar not recognised - out, to be safe
             self._alert("play", "Day Farm: no health bar after Play, and the menu is gone - taking the character to the menu and stopping.")
             self._to_menu()
@@ -7735,7 +7740,7 @@ class DayFarmer(Brewer):
                 self._window_check()                     # (Roblox closes the game window when it leaves: that is the stop)
                 if self._held("out", self.OUT_HOLD, self.OUT_HOLD + 1.0):
                     now = self._snap()
-                    if before is None or now is None or not same_picture(before, now):
+                    if before is None or now is None or not play_text_same(before, now):
                         raise _BrewStop("left the game through Roblox's menu (the menu keys didn't work) - your character is safe")
                 t += self.OUT_HOLD + 1.0
         self._alert("stuck", "Day Farm: STILL IN THE GAME - neither the menu keys nor Roblox's Leave worked. Go to the PC!")
@@ -20871,7 +20876,7 @@ class App:
                                    bring_game_fn=bring_game_front, idle_fn=emulate_falas.ocioso_seg,  # EMULATE
                                    note_fn=lambda m: self.q.put(("msg", m)),  # EMULATE
                                    window_fn=lambda: bool(u32.FindWindowW("WINDOWSCLIENT", None)),  # EMULATE
-                                   snap_fn=lambda pt: self._grab_rgb({"left": int(pt[0]) - 60, "top": int(pt[1]) - 20, "width": 120, "height": 40}).copy(),  # EMULATE
+                                   snap_fn=lambda pt: self._grab_rgb({"left": int(pt[0]) - 45, "top": int(pt[1]) - 15, "width": 90, "height": 30}).copy(),  # EMULATE
                                    delays=lambda: (0.15, 0.25, 1.5, 0.05, 0.06),
                                    on_stop=lambda n, why: self.q.put(("df_stopped", n, why)))
         self._df_ingame, self._df_last = 0.0, None                  # (the in-game time for the webhook starts at 0)

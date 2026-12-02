@@ -53,8 +53,13 @@ class Game:
                 self.state = "left"
 
     def snap(self, pt):
-        """The screen around the Play button: the menu's picture only while at the menu (loading / the game look different)."""
-        return np.zeros((40, 120, 3), np.uint8) + (30 if self.state == "menu" else 200)
+        """The screen around the Play button. Like the real menu, the background MOVES (a camera flies over the town): random every
+        look; only the menu has the white PLAY text on it (loading / the game don't)."""
+        rng = np.random.default_rng(int(self.t * 1000) % (2 ** 32))
+        img = rng.integers(0, 190, (30, 90, 3)).astype(np.uint8)
+        if self.state == "menu":
+            img[10:20, 20:70] = 245
+        return img
 
     def move(self, x, y):
         self.cursor = (x, y)
@@ -242,3 +247,18 @@ def test_a_late_load_after_giving_up_is_taken_back_out():
     g = Game(load_s=120.0)                        # loads after the 90 s give-up: the character must not be left in the game
     f, alerts, st = run(g)
     assert st["state"] == "menu" and "too late" in st["why"] and alerts
+
+
+def test_the_play_text_is_recognised_over_a_moving_background():
+    g = Game()
+    a = g.snap(None); g.t += 3.7; b = g.snap(None)
+    assert not (a == b).all()                                  # (the background did move)
+    assert CI.play_text_same(a, b)                             # ...but PLAY is still there
+    g.state = "loading"; c = g.snap(None)
+    assert not CI.play_text_same(a, c)
+
+
+def test_the_dodge_counter_comparison_is_not_replaced():
+    """Day Farm's picture check has its own name: a second same_picture replaced the dodge counter's for the whole program."""
+    import inspect
+    assert "dodge counter" in inspect.getsource(CI.same_picture)
