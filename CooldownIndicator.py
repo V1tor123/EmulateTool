@@ -2775,6 +2775,7 @@ def load_cfg():
                                               if not (k in old_ and isinstance(v, dict) and v.get("id") == old_[k])}
     if not str(cfg["settings"].get("update_base") or "").strip():
         cfg["settings"]["update_base"] = UPDATE_BASE_URL      # (an old config saved it empty: use the built-in link)
+    cfg["settings"]["update_base"] = normalize_update_base(cfg["settings"].get("update_base"))  # EMULATE
     if str(cfg["settings"].get("update_base") or "").strip() == RLAT_UPDATE_BASE:  # EMULATE
         cfg["settings"]["update_base"] = UPDATE_BASE_URL      # EMULATE: never update back to the original RLAT
     if cfg["active"] not in cfg["profiles"]:
@@ -2971,6 +2972,14 @@ def update_urls(base, info):
             "exe": info.get("exe_url") or base + UPDATE_EXE_NAME}
 
 
+def normalize_update_base(base):  # EMULATE
+    """A GitHub repo page / clone link (github.com/OWNER/REPO, .git) -> the update folder raw.githubusercontent.com/OWNER/REPO/main/.
+    Any other link is returned as it is (stripped)."""
+    base = str(base or "").strip()
+    m = re.match(r"^(?:https?://)?(?:www\.)?github\.com/([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", base)
+    return f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/main/" if m else base
+
+
 def github_repo_of(base):
     """'https://raw.githubusercontent.com/OWNER/REPO/BRANCH/' -> ('OWNER', 'REPO'); None for any other link."""
     m = re.match(r"^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/", str(base or "").strip())
@@ -3010,6 +3019,7 @@ def check_for_update(base, current=APP_VERSION, fetch=None):
     A GitHub link asks GitHub's API for the latest release (one small call: version, notes, the exe and its checksum); when that isn't
     possible (no release yet, the API is busy) the version.txt of the folder is used."""
     fetch = fetch or fetch_url
+    base = normalize_update_base(base)  # EMULATE: a pasted github.com/OWNER/REPO(.git) link works too
     if not str(base or "").strip():
         raise UpdateError("No update link is set (Settings > Update link).")
     repo = github_repo_of(base)
@@ -3096,6 +3106,7 @@ def install_exe(data, exe_path):
 def run_update(base, frozen, target, fetch=None):
     """Download + check + install the newest version. Returns the new version text. Raises UpdateError."""
     fetch = fetch or fetch_url
+    base = normalize_update_base(base)  # EMULATE
     info, newer = check_for_update(base, fetch=fetch)
     if not newer:
         raise UpdateError("You already have the newest version.")

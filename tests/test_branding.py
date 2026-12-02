@@ -48,3 +48,23 @@ def test_license_keeps_original():
     lic = open(os.path.join(ROOT, "LICENSE"), encoding="utf-8").read()
     assert "Copyright (c) 2026 Super Gaian" in lic
     assert "Copyright (c) 2026 V1tor123" in lic
+
+
+def test_repo_page_links_become_the_update_folder():
+    want = "https://raw.githubusercontent.com/V1tor123/EmulateTool/main/"
+    for link in ("https://github.com/V1tor123/EmulateTool.git", "https://github.com/V1tor123/EmulateTool",
+                 "https://github.com/V1tor123/EmulateTool/", " github.com/V1tor123/EmulateTool.git "):
+        assert CI.normalize_update_base(link) == want, link
+    assert CI.normalize_update_base(want) == want
+    assert CI.normalize_update_base("https://example.org/x/") == "https://example.org/x/"
+
+
+def test_check_for_update_accepts_repo_page_link():
+    asked = []
+
+    def fake_fetch(url, limit, *a):
+        asked.append(url)
+        return b'{"tag_name": "v1.3.7.9", "assets": []}'
+    info, newer = CI.check_for_update("https://github.com/V1tor123/EmulateTool.git", fetch=fake_fetch)
+    assert asked[0] == "https://api.github.com/repos/V1tor123/EmulateTool/releases/latest"
+    assert info["version"] == "1.3.7.9" and newer
