@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 echo ==============================================
-echo   Cooldown Indicator - build the .exe (Nuitka)
+echo   Emulate Tool - build the .exe (Nuitka)
 echo ==============================================
 echo   Nuitka turns the Python code into C and compiles it: the exe starts faster and uses less CPU
 echo   than a PyInstaller exe. The FIRST build takes several minutes (it also downloads a C compiler once).
@@ -15,6 +15,8 @@ if /i "%~1"=="admin" set ADMINARG=--windows-uac-admin
 
 rem Nuitka does not work with the newest Python versions (3.15 keeps Tcl inside a zip it can't read): prefer 3.13, 3.14, 3.12, 3.11.
 set PY=
+rem EMULATE: use the project's .venv when it exists (keeps the system Python clean)
+if exist "%~dp0.venv\Scripts\python.exe" set PY="%~dp0.venv\Scripts\python.exe"
 for %%V in (3.13 3.14 3.12 3.11) do if not defined PY (py -%%V -c "import sys" >nul 2>nul && set PY=py -%%V)
 if not defined PY set PY=python
 echo Using: %PY%
@@ -69,9 +71,9 @@ set TCLARG=--tcl-library-dir="%TCLDIR%" --tk-library-dir="%TKDIR%"
 
 echo [3/3] Building... this takes a while the first time. Do not close this window.
 set NUITKA_ARGS=--onefile --assume-yes-for-downloads --windows-console-mode=disable %ADMINARG% ^
-  --enable-plugin=tk-inter %TCLARG% --windows-icon-from-ico=CooldownIndicator.ico %FONTARG% ^
+  --enable-plugin=tk-inter %TCLARG% --windows-icon-from-ico=EmulateTool.ico %FONTARG% ^
   --include-module=PIL._tkinter_finder --include-module=mss.windows --include-module=pyaudiowpatch ^
-  --lto=no --output-dir=dist --output-filename="Rogue Lineage Assist Tool.exe"
+  --lto=no --output-dir=dist --output-filename="Emulate Tool.exe"
 rem Compressed exe first (the small one for users). Compressing needs a lot of memory: if the PC runs out, it is built again without compression (bigger exe).
 %PY% -m nuitka %NUITKA_ARGS% CooldownIndicator.py
 if not errorlevel 1 goto built
@@ -89,6 +91,6 @@ if errorlevel 1 (
 )
 :built
 echo.
-echo Done:  %~dp0dist\Rogue Lineage Assist Tool.exe
+echo Done:  %~dp0dist\Emulate Tool.exe
 if defined ADMINARG (echo ^(It asks for administrator rights on start.^)) else (echo ^(Built WITHOUT the administrator request. Use  build_exe.bat admin  if the hotkeys don't work in the game.^))
 pause
