@@ -33,7 +33,7 @@ def test_make_version_txt(tmp_path):
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "make_version_txt.py"), "Primeira versao",
                     "--exe", str(exe), "--out", str(out)], check=True, cwd=ROOT)
     info = CI.parse_update_info(out.read_text(encoding="utf-8"))
-    assert info["version"] == "1.3.7.6"
+    assert info["version"] == "1.3.7.7"
     assert info["exe_sha256"] == hashlib.sha256(data).hexdigest()
     assert info["exe_url"] == "https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe"
     assert info["notes"] == "Primeira versao"
