@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+dist/
+*.build/
+*.dist/
+*.onefile-build/
+cooldown_indicator_config.json
+mana_overlay_custom.png
+decorations/
+house_relay.json
+.superpowers/
+upstream_diff.txt
+.pytest_cache/
