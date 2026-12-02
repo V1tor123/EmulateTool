@@ -1,5 +1,5 @@
-version=1.3.7.6
-notes=Tema Pure White Navaran
-note=Tema Pure White Navaran
-exe_sha256=9d4aa20e41435a1bcb47d87118ce9ce346929183a2bef6233c4aa5312e707fd1
+version=1.3.7.7
+notes=Day Farm espera o jogo carregar antes de equipar a cadeira
+note=Day Farm espera o jogo carregar antes de equipar a cadeira
+exe_sha256=2af0a8335e51f211cb7d985d06ec14cdf1328b51f2e572035f9cfd66e805fd13
 exe_url=https://github.com/V1tor123/EmulateTool/releases/latest/download/Emulate.Tool.exe
