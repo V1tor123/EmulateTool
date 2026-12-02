@@ -1,81 +1,108 @@
-# Emulate Tool
+# Emulate Tool 🟢
 
-A themed fork of the **[Rogue Lineage Assist Tool](https://github.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool)** by rtcsim244144-hash (MIT License), with a **Navaran** look (the "Pantano" theme) and updates from this repository. Every feature of the original is kept. Thanks to the original author for the tool.
+Overlay e ajudante gratuito e open source pro **Rogue Lineage** (Roblox) no Windows, com o visual da raça **Navaran** (tema "Pântano").
 
-A free, open-source overlay and helper for **Rogue Lineage** (Roblox) on Windows. It reads what is on your screen and keyboard/mouse input, and shows cooldowns and counters on top of the game. It does not touch the game's files or memory.
+É um fork do **[Rogue Lineage Assist Tool](https://github.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool)**, feito pelo rtcsim244144-hash (licença MIT). Todas as funções do original continuam aqui, e as atualizações vêm deste repositório. Valeu ao autor original pela ferramenta!
 
-> Not affiliated with Roblox, the Rogue Lineage developers or the original Assist Tool author. Use at your own risk: the automations (Auto Bard, Alchemy / Smith, Snap Training, Day Farm) can get an account banned.
+O programa lê o que aparece na tela e o que você aperta no teclado e no mouse, e mostra cooldowns e contadores por cima do jogo. **Ele não mexe nos arquivos nem na memória do jogo.**
 
-## What it does
+> Não tem ligação com o Roblox, com os desenvolvedores do Rogue Lineage nem com o autor do Assist Tool original. Use por sua conta e risco: **as automações (Auto Bard, Alchemy / Smith, Snap Training, Day Farm) podem dar ban na conta.**
 
-- **Cooldown boxes** on your hotbar: moves, M2 / snap spells, inventory items, buffs (Soul Berserk, Awakened, Bloodline, Flood, Galvanize and more), shards (Lapidarist), songs (Cadence) and potions.
-- **Base cooldowns filled in for you:** type a known move name (Action Surge, Pommel Strike, a weapon ...) and its cooldown boxes fill themselves. Numbers you type are never overwritten. Snap Gelidus (3 s) and Snap Gate (6.5 s) show their fixed cooldowns.
-- **Mana overlay:** cast marks, mana % and dash / PB coins. Spells the tool knows (Viribus, Ignis, Gate, Snarvindur ...) get their **mana marks made automatically**, locked to the spell's key (they follow if you change the keybind). Spells kept in the inventory get their mark on their inventory card.
-- **House (Windows):** make a house with friends (Leader / Officers / Members, one-time invite codes) and see your housemates' **health, buffs and potion timers** on your screen. See "House" below.
-- **Class and race pages:** per-profile options for Fischeran dodges, Whisperer double jump, Dragon Sage / Faceless dashes and others.
-- **Profiles:** save, share and import profiles with a share code. Default profiles for most classes are included.
-- **Keybinds:** hotbar, gate and potion keys can be set to a key or to **Ctrl + a key**.
-- **Auto Bard:** plays the song minigame while a song is being played. While it runs, **"Auto Bard is Active."** is always shown on screen. It cannot be hidden or moved.
-- **KDA counters:** Grip / Death / Assist / Knocked counters. Left click adds, right click subtracts. You can move and resize them.
-- **Instant Menu:** press a key (default `[`) and the mouse jumps to the game's Menu button and clicks it.
-- **Alchemy / Smith** and **Snap Training** automation.
-- **Checklists** next to the mana bar and a **Gank Ping** that sends a screenshot to a Discord webhook.
-- **What's New?** window in the tool (read from this repo's release notes) and an **Update Available** pop-up that lists what changed. Nothing installs without a click.
+## O que ele faz
 
-## House (housemate health bars)
+- **Caixas de cooldown na hotbar:** moves, M2 / snap spells, itens do inventário, buffs (Soul Berserk, Awakened, Bloodline, Flood, Galvanize e outros), shards (Lapidarist), músicas (Cadence) e poções.
+- **Cooldown base preenchido sozinho:** digite o nome de um move conhecido (Action Surge, Pommel Strike, uma arma...) e as caixas de cooldown se preenchem. Os números que você digita nunca são sobrescritos. Snap Gelidus (3 s) e Snap Gate (6,5 s) mostram o cooldown fixo deles.
+- **Mana overlay:** marcas de cast, % de mana e moedas de dash / PB. As magias que ele conhece (Viribus, Ignis, Gate, Snarvindur...) ganham as **marcas de mana automaticamente**, presas na tecla da magia (se você trocar a tecla, a marca acompanha). Magias guardadas no inventário ganham a marca no card do inventário.
+- **House (Windows):** monte uma house com os amigos (Líder / Oficiais / Membros, códigos de convite de uso único) e veja **vida, buffs e tempo de poção** dos seus housemates na sua tela. Veja "House" abaixo.
+- **Páginas de classe e raça:** opções por perfil pros dodges do Fischeran, pulo duplo do Whisperer, dashes do Dragon Sage / Faceless e outros.
+- **Perfis:** salve, compartilhe e importe perfis com um código. Já vem com perfis padrão pra maioria das classes.
+- **Teclas:** as teclas da hotbar, do gate e das poções podem ser uma tecla ou **Ctrl + uma tecla**.
+- **Auto Bard:** toca o minigame da música enquanto uma música está tocando. Enquanto ele roda, **"Auto Bard is Active."** aparece sempre na tela, sem dar pra esconder nem mover.
+- **Contadores de KDA:** Grip / Death / Assist / Knocked. Clique esquerdo soma, clique direito diminui. Dá pra mover e redimensionar.
+- **Instant Menu:** aperte uma tecla (padrão `[`) e o mouse vai até o botão Menu do jogo e clica.
+- Automação de **Alchemy / Smith** e **Snap Training**.
+- **Checklists** do lado da barra de mana e um **Gank Ping** que manda um print pra um webhook do Discord.
+- Janela **What's New?** (lida das notas de release deste repositório) e um aviso de **Update Available** com o que mudou. Nada é instalado sem você clicar.
 
-Extras > House Stuff. Start a house, press "Make invite code" and send it; your friend types it under "Join a house".
+## House (vida dos housemates)
 
-- Housemates' health, buffs and potion timers show above your mana bar while your own health bar is on the screen. A housemate whose bar is not found is hidden.
-- **No server needed.** The house talks through free **public MQTT brokers** (`broker.emqx.io`, `broker.hivemq.com`, `mqtt.eclipseprojects.io`). Everything is encrypted with the house's own key, but a public broker can still see your **IP address** and that you are connected. Using a VPN is recommended. The tool shows this notice the first time you open House Setup.
-- The person who made an invite code must be online with the tool open when the friend enters it.
-- You can run your own server instead (folder `housemate_server`, see `HOUSEMATE_SERVER.txt`) and paste its address in House Setup > "Server Address (Optional)".
-- The house lives in each member's own config file next to the exe. Roles are obeyed by the members' tools: a house is for friends, a modified tool could cheat.
-- Housemate names use the Cinzel font (SIL Open Font License, `Cinzel-OFL.txt`).
+Extras > House Stuff. Crie uma house, aperte "Make invite code" e mande o código. Seu amigo digita em "Join a house".
 
-## Install
+- A vida, os buffs e o tempo de poção dos housemates aparecem em cima da sua barra de mana enquanto a sua barra de vida estiver na tela. Se a barra de alguém não for encontrada, essa pessoa fica escondida.
+- **Não precisa de servidor.** A house conversa por **servidores MQTT públicos e gratuitos** (`broker.emqx.io`, `broker.hivemq.com`, `mqtt.eclipseprojects.io`). Tudo é criptografado com a chave da própria house, mas o servidor público ainda consegue ver o seu **IP** e que você está conectado. **É recomendado usar VPN.** O programa mostra esse aviso na primeira vez que você abre o House Setup.
+- Quem criou o código de convite precisa estar online, com o programa aberto, quando o amigo digitar o código.
+- Se preferir, rode o seu próprio servidor (pasta `housemate_server`, veja `HOUSEMATE_SERVER.txt`) e cole o endereço em House Setup > "Server Address (Optional)".
+- A house fica salva no arquivo de configuração de cada membro, do lado do exe. Os cargos são respeitados pelo programa de cada membro: house é coisa de amigos, um programa modificado poderia trapacear.
+- Os nomes dos housemates usam a fonte Cinzel (SIL Open Font License, `Cinzel-OFL.txt`).
+- É compatível com o RLAT original: quem usa o Emulate Tool pode ficar na mesma house de quem usa o Assist Tool.
 
-1. Open the **Releases** page of this repo and download `Emulate.Tool.exe` from [Releases](https://github.com/V1tor123/EmulateTool/releases).
-2. Run it. It asks for administrator rights because it needs to watch keys and clicks.
-3. Start Rogue Lineage (**1920x1080** is what it was made on; other sizes and windowed mode may need adjusting).
-4. Press **F2** to find your hotbar and use the Mana Overlay tab to find your mana bar.
+## Instalar
 
-Settings are saved next to the exe in `cooldown_indicator_config.json`.
+1. Baixe o `Emulate.Tool.exe` na página de **[Releases](https://github.com/V1tor123/EmulateTool/releases)**.
+2. Abra. Ele pede permissão de administrador, porque precisa ver as teclas e os cliques.
+   - Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informações" e depois em "Executar assim mesmo" (aparece porque o programa não é assinado).
+3. Abra o Rogue Lineage em tela cheia ou janela sem borda. O foco é **1920x1080** e **2560x1440**.
+4. Aperte **F2** pra ele achar a sua hotbar e use a aba Mana Overlay pra achar a sua barra de mana.
 
-## Run from source
+As configurações ficam salvas do lado do exe, em `cooldown_indicator_config.json`. Deixe o exe numa pasta só dele.
+
+**Já usava o RLAT original?** Copie o seu `cooldown_indicator_config.json` pra pasta do Emulate Tool. Ele puxa as suas configurações e passa a se atualizar por aqui.
+
+## Atualizar
+
+Settings > "Check for updates" > "Update now". Ele baixa a versão nova deste repositório, confere o checksum do arquivo e reinicia sozinho. As suas configurações não são mexidas.
+
+As versões seguem o número do original + um número nosso: `1.3.7.1` = baseado no RLAT 1.3.7, primeira versão do Emulate Tool.
+
+## Rodar pelo código
 
 ```
-pip install -r requirements.txt
-python CooldownIndicator.py
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python CooldownIndicator.py
 ```
 
-Needs Python 3.10+ on Windows. `opencv-python` is only needed for Auto Bard and Instant Menu.
+Precisa de Python 3.11 a 3.13 no Windows. O `opencv-python` só é usado pelo Auto Bard e pelo Instant Menu.
 
-## Build the exe
+Testes: `.venv\Scripts\python -m pip install pytest` e depois `.venv\Scripts\python -m pytest tests`.
 
-Double-click `build_exe.bat` (see `README_BUILD.txt`). The exe appears in `dist\`. Put `Manufaktur.ttf` and `Cinzel-Bold.ttf` next to it to have them packed into the exe.
+## Gerar o exe
 
-## Known limits
+Rode `build_exe.bat admin` (veja o `README_BUILD.txt`). O exe sai em `dist\Emulate Tool.exe`. Coloque `Manufaktur.ttf` e `Cinzel-Bold.ttf` do lado do `.bat` pra elas irem pra dentro do exe.
 
-- Made and tested at **1920x1080**. Windowed mode and other resolutions are only partly supported.
-- Auto Bard's circle detection is tuned for 1080p fullscreen.
-- Base cooldowns are hardcoded from the default profiles. If the game changes, edit the numbers in the tool.
-- House uses public MQTT brokers (see above): they are free services with no promise to stay up.
+O passo a passo pra publicar uma versão nova e pra puxar as atualizações do RLAT original (`atualizar_do_original.bat`) também está no `README_BUILD.txt`.
 
-## Safety and fair use
+## O que mudou em relação ao original
 
-- The tool only **reads the screen** and **sends normal mouse / keyboard input**. It does not read or change game memory.
-- Auto Bard is added with the knowledge of a game moderator and always shows an on-screen notice while it is running.
-- Roblox and game rules can change. You are responsible for how you use this.
+- Tema Navaran "Pântano" (`emulate_theme.py`): moldura de madeira verde-musgo, papel verde, gema esmeralda e a cabeça do Navaran no topo. As cores de ligado/desligado continuam iguais.
+- Nome Emulate Tool e atualizações deste repositório. Uma configuração copiada do RLAT é trocada sozinha pra cá.
+- Kit de build completo (`find_tcl.py`, ícone, gerador do `version.txt`) e testes automáticos em `tests/`.
+- Todas as mudanças dentro do `CooldownIndicator.py` estão marcadas com `# EMULATE`, o que facilita juntar com as atualizações do original.
 
-## Reporting problems
+## Limitações conhecidas
 
-Open an **Issue** on this repo. Please include your screen resolution, whether the game is windowed or fullscreen, what you did, and a screenshot or short video if you can.
+- O original foi feito e testado em **1920x1080**. O suporte a **2560x1440** está em teste; outras resoluções e o modo janela funcionam só em parte.
+- A detecção dos círculos do Auto Bard é ajustada pra 1080p em tela cheia.
+- Os cooldowns base vêm fixos dos perfis padrão. Se o jogo mudar, edite os números no programa.
+- O House usa servidores MQTT públicos (veja acima): são serviços gratuitos, sem garantia de que vão continuar no ar.
 
-## Credits and third-party software
+## Segurança e uso justo
 
-Fonts: Cinzel (SIL OFL, see `Cinzel-OFL.txt`). Built with Python, tkinter, [mss](https://github.com/BoboTiG/python-mss), [NumPy](https://numpy.org), [Pillow](https://python-pillow.org), [OpenCV](https://opencv.org), [keyboard](https://github.com/boppreh/keyboard) and [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch). Each keeps its own license. Game names and artwork belong to their owners.
+- O programa só **lê a tela** e **manda cliques e teclas normais**. Ele não lê nem altera a memória do jogo.
+- O Auto Bard foi adicionado no original com o conhecimento de um moderador do jogo e sempre mostra um aviso na tela enquanto está rodando.
+- As regras do Roblox e do jogo podem mudar. Você é responsável pelo jeito que usa.
 
-## License
+## Achou um problema?
 
-Released under the **MIT License** (see `LICENSE`). The original copyright of the Rogue Lineage Assist Tool is kept there.
+Abra uma **Issue** neste repositório. Inclua a sua resolução, se o jogo estava em janela ou tela cheia, o que você fez e, se der, um print ou um vídeo curto.
+
+## Créditos e softwares de terceiros
+
+- Programa original: [Rogue Lineage Assist Tool](https://github.com/rtcsim244144-hash/Rogue-Lineage-Assist-Tool), por rtcsim244144-hash.
+- Fontes: Cinzel (SIL OFL, veja `Cinzel-OFL.txt`).
+- Feito com Python, tkinter, [mss](https://github.com/BoboTiG/python-mss), [NumPy](https://numpy.org), [Pillow](https://python-pillow.org), [OpenCV](https://opencv.org), [keyboard](https://github.com/boppreh/keyboard) e [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch). Cada um tem a sua própria licença.
+- Os nomes e a arte do jogo pertencem aos seus donos.
+
+## Licença
+
+Distribuído sob a **Licença MIT** (veja o `LICENSE`). O copyright original do Rogue Lineage Assist Tool continua lá, junto com o deste fork.
