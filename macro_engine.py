@@ -96,3 +96,39 @@ class MacroRunner:
             self.click_fn(False)
             self.click_fn(True)
             self.sleep_fn(every)
+
+
+# ---- key names <-> Windows virtual keys (US places: what Roblox reads) ----
+KEY_VK = {c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"}
+KEY_VK.update({"-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDD, ";": 0xBA, "'": 0xDE, ",": 0xBC, ".": 0xBE, "/": 0xBF,
+               "\\": 0xDC, "`": 0xC0, "space": 0x20, "enter": 0x0D, "tab": 0x09, "shift": 0xA0, "ctrl": 0xA2, "alt": 0xA4,
+               "esc": 0x1B, "backspace": 0x08, "capslock": 0x14})
+KEY_VK.update({"f%d" % i: 0x6F + i for i in range(1, 13)})
+VK_TRIGGER = {vk: name for name, vk in KEY_VK.items()}
+VK_TRIGGER.update({0x10: "shift", 0xA1: "shift", 0x11: "ctrl", 0xA3: "ctrl", 0x12: "alt", 0xA5: "alt"})
+MOUSE_KEYS = ("m3", "m4", "m5")
+TRIGGERS = set(KEY_VK) | set(MOUSE_KEYS)
+
+
+def clean_steps(steps):
+    """A macro's steps from a config file -> the same list, or None when any step is broken."""
+    out = []
+    if not isinstance(steps, list) or not steps:
+        return None
+    for st in steps:
+        if not isinstance(st, list) or not st:
+            return None
+        k = st[0]
+        if k in ("tap", "down", "up") and len(st) == 2 and st[1] in KEY_VK:
+            out.append([k, st[1]])
+        elif k in ("click", "rclick") and len(st) == 1:
+            out.append([k])
+        elif k == "wait" and len(st) == 2 and isinstance(st[1], (int, float)) and 0 <= st[1] <= 60000:
+            out.append(["wait", st[1]])
+        elif k == "auto" and len(st) == 3 and st[1] == "on" and isinstance(st[2], int) and 2 <= st[2] <= 1000:
+            out.append(["auto", "on", st[2]])
+        elif k == "auto" and st[1:] == ["off"]:
+            out.append(["auto", "off"])
+        else:
+            return None
+    return out

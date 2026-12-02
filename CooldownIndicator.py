@@ -2704,7 +2704,7 @@ def cl_scroll_max(n, ph, s):
 def load_cfg():
     cfg = {"version": 5, "bar": dict(DEFAULT_BAR), "active": DEFAULT_PROFILE,
            "profiles": seed_profiles(), "snaps": {}, "tele": {}, "settings": dict(DEFAULT_SETTINGS),
-           "mana": dict(DEFAULT_MANA, zone=list(DEFAULT_MANA["zone"])), "marks": {}, "decor": [], "dashpos": default_dashpos(), "pctpos": default_pctpos(), "kdapos": default_kdapos(), "popts": {}, "inv": {}, "brew": clean_brew(None), "checklists": default_checklists(), "sell": clean_sell(None), "dayfarm": clean_dayfarm(None), "keybinds": clean_keybinds(None), "gates": clean_gates(None), "pinned": [], "mascot": None, "_dash_fresh": True, "charged": {DEFAULT_PROFILE: clean_charged(SEED_CHARGED)}}
+           "mana": dict(DEFAULT_MANA, zone=list(DEFAULT_MANA["zone"])), "marks": {}, "decor": [], "dashpos": default_dashpos(), "pctpos": default_pctpos(), "kdapos": default_kdapos(), "popts": {}, "inv": {}, "brew": clean_brew(None), "checklists": default_checklists(), "sell": clean_sell(None), "dayfarm": clean_dayfarm(None), "keybinds": clean_keybinds(None), "gates": clean_gates(None), "pinned": [], "mascot": None, "_dash_fresh": True, "charged": {DEFAULT_PROFILE: clean_charged(SEED_CHARGED)}, "macros": {}}  # EMULATE: macros
     data = {}
     try:
         if os.path.exists(CONFIG_FILE):
@@ -2730,6 +2730,7 @@ def load_cfg():
                 if isinstance(fr_, list) and len(fr_) == 3 and all(isinstance(v, (int, float)) for v in fr_):  # EMULATE
                     cfg["mana"]["frame"] = [float(v) for v in fr_]  # EMULATE
             cfg["decor"] = clean_decor(data.get("decor"))
+            cfg["macros"] = clean_macros(data.get("macros"), cfg["profiles"])  # EMULATE
             cfg["brew"] = clean_brew(data.get("brew"))
             cfg["sell"] = clean_sell(data.get("sell"))
             cfg["dayfarm"] = clean_dayfarm(data.get("dayfarm"))
@@ -2833,6 +2834,48 @@ def load_cfg():
         cfg["_pack_added"] = added
         save_cfg(cfg)
     return cfg
+
+
+import macro_engine  # EMULATE
+
+
+def clean_macros(d, profiles):  # EMULATE
+    """cfg["macros"] from a config file: {profile: [macro, ...]} for profiles that exist; broken macros are dropped."""
+    out = {}
+    if not isinstance(d, dict):
+        return out
+    for prof, lst in d.items():
+        if str(prof) not in profiles or not isinstance(lst, list):
+            continue
+        keep = []
+        for m in lst:
+            if not isinstance(m, dict) or m.get("trigger") not in macro_engine.TRIGGERS:
+                continue
+            steps = macro_engine.clean_steps(m.get("steps"))
+            if steps is None:
+                continue
+            keep.append({"name": str(m.get("name") or m["trigger"].upper())[:60], "trigger": m["trigger"],
+                         "pass": bool(m.get("pass")), "on": bool(m.get("on", True)), "steps": steps,
+                         "source": str(m.get("source") or "")[:120]})
+        if keep:
+            out[str(prof)] = keep
+    return out
+
+
+def find_macro(cfg, trigger):  # EMULATE
+    """The switched-on macro of the active profile that this key / mouse button starts, or None."""
+    for m in (cfg.get("macros") or {}).get(cfg.get("active"), ()):
+        if m.get("on") and m.get("trigger") == trigger:
+            return m
+    return None
+
+
+def is_mouse_key(v):  # EMULATE
+    return v in macro_engine.MOUSE_KEYS
+
+
+def hotkey_label(v):  # EMULATE
+    return "MOUSE " + v[1] if is_mouse_key(v) else str(v).upper()
 
 
 def save_cfg(cfg):
@@ -10480,6 +10523,10 @@ class InputWatcher(threading.Thread):
                             self.app.q.put(("imenu",))                  # (a key press = one Instant Menu, whatever other keys are held)
                         elif not is_down:
                             self._imenu_held = False
+                    if physical and self.kb_capture is None:  # EMULATE: macro triggers
+                        _mname = macro_engine.VK_TRIGGER.get(info.vkCode)
+                        if _mname and self.app.input_trigger(_mname, is_down):
+                            return 1
                     if held_real and not (getattr(self.app, "gate_open", False) is True and info.vkCode in self.GATE_NAV and info.vkCode not in self._gate_pre):
                         rb_swallow = self.rb_event(info.vkCode, is_down)     # (held_real: also the keys a remapper / driver / virtual keyboard injects - they were counted as held but never reached the run features)     # (Block Run: W / S / F / Q are taken and re-sent by the tool)
                     if kreal and not self._chat_typing() and self._gate_filter(info, is_down):
@@ -11593,6 +11640,17 @@ class InputWatcher(threading.Thread):
     def _ms(self, n_code, w_param, l_param):
         self._hb = time.monotonic()
         try:
+            if n_code >= 0 and w_param in (WM_XBUTTONDOWN, WM_XBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP) and self.kb_capture is None:  # EMULATE
+                _mi = ctypes.cast(l_param, ctypes.POINTER(MSLLHOOKSTRUCT)).contents
+                _mb = "m3" if w_param in (WM_MBUTTONDOWN, WM_MBUTTONUP) else {1: "m4", 2: "m5"}.get((_mi.mouseData >> 16) & 0xFFFF)
+                _cap = getattr(self.app, "capturing", None)
+                if _mb and _mi.dwExtraInfo != TRAIN_TAG and not (_mi.flags & 0x1):
+                    if _cap and _cap[0] == "hotkey" and _cap[1] == "imenu":           # picking the Instant Menu key: a mouse button
+                        if w_param in (WM_XBUTTONDOWN, WM_MBUTTONDOWN):
+                            self.app.q.put(("bound", "imenu", _cap, _mb))
+                        return 1
+                    if self.app.input_trigger(_mb, w_param in (WM_XBUTTONDOWN, WM_MBUTTONDOWN)):
+                        return 1
             if n_code >= 0 and w_param in (WM_XBUTTONDOWN, WM_XBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP):
                 _xi = ctypes.cast(l_param, ctypes.POINTER(MSLLHOOKSTRUCT)).contents
                 _xid = MOUSE3_ID if w_param in (WM_MBUTTONDOWN, WM_MBUTTONUP) else MOUSE_SIDE_ID.get((_xi.mouseData >> 16) & 0xFFFF)
@@ -13103,6 +13161,8 @@ class App:
         self.miner = AutoMiner(allowed=self.train_allowed, on_stop=lambda why: self.q.put(("pick_stopped", why)))
         self.tracker.pick_cb = self.pick_mine
         self.inputs = InputWatcher(self)
+        self.macro_runner = macro_engine.MacroRunner(self.macro_key, send_click, send_rclick, precise_sleep,  # EMULATE
+                                                     self.macro_allowed)  # EMULATE
         self.kb_map = {}                          # pressed key id -> what the tool presses instead (Extras > Keybinds)
         self.apply_keybinds()
         self.gate_open, self.gate_rects, self.gate_hits, self.gate_map = False, (), [], {}     # Gate: the shortcut boxes are up / the mouse hook's boxes / click boxes / gate keybinds
@@ -20140,6 +20200,30 @@ class App:
             self.q.put(("gank_hook", ok, "Gank ping sent" if ok else msg))
         threading.Thread(target=work, daemon=True).start()
 
+    def macro_key(self, name, up=False):  # EMULATE
+        """A key of a macro: the hotbar / known keys like the rest of the tool, any other one by its US-place virtual key."""
+        if name in SEND_VK:
+            send_key(name, up)
+        else:
+            send_raw_key(macro_engine.KEY_VK[name], 0, up)
+
+    def macro_allowed(self):  # EMULATE
+        return self.train_allowed() and getattr(self, "chat_open", False) is not True
+
+    def input_trigger(self, name, is_down):  # EMULATE
+        """A real key / mouse button (macro trigger names, m3 / m4 / m5 for the mouse) from the input hooks. True = taken (the
+        game never sees it). Starts the active profile's macro on it, or the Instant Menu when it is a mouse button."""
+        if is_mouse_key(name) and self.cfg["settings"].get("key_imenu") == name:
+            if is_down and self.train_allowed() and getattr(self, "chat_open", False) is not True:
+                self.q.put(("imenu",))
+            return True
+        m = find_macro(self.cfg, name)
+        if m is None or getattr(self, "chat_open", False) is True or not self.train_allowed():
+            return False
+        if is_down:
+            self.macro_runner.run(m)
+        return not m.get("pass")
+
     def instant_menu(self):
         """The Instant Menu key: presses \\, Enter, \\ (only while the game window is in front)."""
         now = time.time()
@@ -20755,7 +20839,7 @@ class App:
 
     # ---------- keybinds ----------
     def key_name(self, action):
-        return self.cfg["settings"]["key_" + action].upper()
+        return hotkey_label(self.cfg["settings"]["key_" + action])  # EMULATE: MOUSE 4 / MOUSE 5 / MOUSE 3
 
     def set_train_scans(self, key):
         try:
@@ -20764,6 +20848,9 @@ class App:
             self.train_scans = frozenset()
 
     def set_imenu_scans(self, key):
+        if is_mouse_key(key):  # EMULATE: handled by the mouse hook
+            self.imenu_scans = frozenset()
+            return
         try:
             self.imenu_scans = frozenset(int(c) for c in keyboard.key_to_scan_codes(key))
         except Exception:
@@ -20838,6 +20925,17 @@ class App:
             return                       # cancelled or replaced by a newer pick
         self.capturing = None
         S = self.cfg["settings"]
+        if action == "imenu" and is_mouse_key(hk):  # EMULATE: Instant Menu on a mouse button
+            if hk == S.get("autoclick_key") or any(m.get("trigger") == hk for ms in self.cfg.get("macros", {}).values() for m in ms):
+                self.update_key_texts()
+                self.say(f"{hotkey_label(hk)} is already used (Autoclicker / a macro)", "Key unchanged")
+                return
+            S["key_imenu"] = hk
+            self.imenu_scans = frozenset()
+            save_cfg(self.cfg)
+            self.update_key_texts()
+            self.say(f"Instant Menu is now {hotkey_label(hk)}", f"Key: {hotkey_label(hk)}")
+            return
         mods = {"ctrl", "left ctrl", "right ctrl", "shift", "left shift", "right shift", "alt",
                 "left alt", "right alt", "alt gr", "windows", "left windows", "right windows"}
         hk = (hk or "").lower()
