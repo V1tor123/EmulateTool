@@ -12381,6 +12381,8 @@ ORANGE, CREAM = "#e8ad72", "#ffdda2"
 OKGREEN, DIM = "#4f8a2b", "#8d8379"
 VIR_BOX = "#8ec8ff"                        # name box of a Viribus spell: its key casts it and holds F
 GREEN_BOX = "#a3d484"                      # M2 box: M1 and M2 DON'T share; name box: the move unequips after use
+import emulate_theme  # EMULATE
+emulate_theme.apply(ART, globals())  # EMULATE: Navaran "Pantano" theme (art + colours above, and PARCH / GREYT / BROWN)
 
 WIN_W, WIN_H = ART.BG_SIZE                 # 387 x 1034
 PAGE_X, PAGE_Y, PAGE_W, PAGE_H = 37, 247, 313, 565      # page area inside the frame
@@ -13074,7 +13076,7 @@ class App:
         self.mark_key_btns, self.mark_vars = {}, {}
 
         r = self.root = tk.Tk()
-        r.title("Cooldown Indicator")
+        r.title("Emulate Tool")  # EMULATE
         r.configure(bg=ART.KEY_COLOR)
         r.overrideredirect(True)                    # no Windows title bar: the art is the window
         try:
@@ -13212,6 +13214,7 @@ class App:
         self.bg_src = _img(ART.BG_PNG).convert("RGB")
         self.img_bg = self.bg_photo(self.h1)
         self.img_green = ui_img(tint_green(red).resize((84, 74), Image.LANCZOS))
+        self.img_head = ui_img(emulate_theme.head_image(74))  # EMULATE: the Navaran head in the banner
         self.img_train_off = ui_img(red.resize((34, 30), Image.LANCZOS))                 # Snap Training: red = off
         self.img_train_on = ui_img(tint_green(red).resize((34, 30), Image.LANCZOS))      # green = on
 
@@ -13229,7 +13232,7 @@ class App:
 
         # banner: green mushroom = tracking (always)
         cv.create_rectangle(147, 14, 240, 195, fill=CREAM, outline="", tags=("banner",))
-        cv.create_image(193, 94, image=self.img_green, tags=("banner",))
+        cv.create_image(193, 94, image=self.img_head, tags=("banner",))  # EMULATE
         self.caption = cv.create_text(193, 166, text="Tracking", width=86, justify="center",
                                       font=self.fs, fill=BROWN, tags=("banner",))
 
