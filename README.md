@@ -17,7 +17,7 @@ O programa lê o que aparece na tela e o que você aperta no teclado e no mouse,
 - **Páginas de classe e raça:** opções por perfil pros dodges do Fischeran, pulo duplo do Whisperer, dashes do Dragon Sage / Faceless e outros.
 - **Perfis:** salve, compartilhe e importe perfis com um código. Já vem com perfis padrão pra maioria das classes.
 - **Teclas:** as teclas da hotbar, do gate e das poções podem ser uma tecla ou **Ctrl + uma tecla**.
-- **Auto Bard:** toca o minigame da música enquanto uma música está tocando. Enquanto ele roda, **"Auto Bard is Active."** aparece sempre na tela, sem dar pra esconder nem mover.
+- **Auto Bard** (Extras > Dash/PB CD > Cadence, **desligado por padrão**): toca o minigame da música enquanto uma música está tocando. ⚠️ **A moderação do Rogue Lineage não permite mais o Auto Bard** (por isso o original removeu na 1.3.2) — usar pode dar ban. Enquanto ele roda, **"Auto Bard is Active."** aparece sempre na tela, sem dar pra esconder nem mover, pra qualquer um ver que está sendo usado.
 - **Contadores de KDA:** Grip / Death / Assist / Knocked. Clique esquerdo soma, clique direito diminui. Dá pra mover e redimensionar.
 - **Instant Menu:** aperte uma tecla (padrão `[`) e o mouse vai até o botão Menu do jogo e clica.
 - Automação de **Alchemy / Smith** e **Snap Training**.
@@ -102,7 +102,7 @@ O passo a passo pra publicar uma versão nova e pra puxar as atualizações do R
 ## Segurança e uso justo
 
 - O programa só **lê a tela** e **manda cliques e teclas normais**. Ele não lê nem altera a memória do jogo.
-- O Auto Bard foi adicionado no original com o conhecimento de um moderador do jogo e sempre mostra um aviso na tela enquanto está rodando.
+- O Auto Bard foi liberado por um moderador no começo, mas **depois foi proibido** (o original removeu na 1.3.2). No Emulate Tool ele voltou **desligado por padrão** e sempre mostra "Auto Bard is Active." na tela enquanto roda.
 - As regras do Roblox e do jogo podem mudar. Você é responsável pelo jeito que usa.
 
 ## Achou um problema?
