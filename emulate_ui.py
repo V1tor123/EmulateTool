@@ -268,7 +268,7 @@ def frame_art(w, h, key, page, line, dark, cut=14):
     box(0, 0, w - 1, h - 1, cut, page, dark, 4)               # the window
     box(6, 6, w - 7, h - 7, cut - 4, page, line, 2)           # an inner line: the classic double pixel border
     d.line((12, 204, w - 13, 204), fill=line, width=2)       # under the header
-    box(31, 243, w - 32, h - 40, 6, page, line, 2)           # the page area (the pages sit inside it)
+    box(31, 243, w - 32, h - 44, 6, page, line, 2)           # the page area (the pages sit inside it: they end at h - 46)
     return im
 
 

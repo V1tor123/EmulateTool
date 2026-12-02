@@ -12569,7 +12569,7 @@ emulate_theme.apply(ART, globals())  # EMULATE: Navaran "Pantano" theme (art + c
 emulate_ui.install_frame(ART, globals())  # EMULATE: the pixel-art window (cut corners, no parchment)
 
 WIN_W, WIN_H = ART.BG_SIZE                 # 387 x 1034
-PAGE_X, PAGE_Y, PAGE_W, PAGE_H = 37, 247, 313, 565      # page area inside the frame
+PAGE_X, PAGE_Y, PAGE_W, PAGE_H = 37, 247, 313, WIN_H - 247 - 46      # page area inside the frame  # EMULATE: down to the frame's page box (was 565)
 WIN_MIN_H = 680                                           # the window can be dragged shorter / taller than the art (bottom edge)
 BG_CUT_TOP, BG_CUT_BOT, BG_GRIP = 300, 760, 60
 BG_CORNER, BG_CORNER_X = 210, 70                          # the bottom corner ornaments are grips too            # the plain parchment between these two rows is what gets stretched
